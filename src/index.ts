@@ -378,6 +378,46 @@ app.post("/api/tts", async (c) => {
 });
 app.get("/api/tts/voices", (c) => c.json({ voices: TTS_VOICES }));
 
+// ---- 本機生圖：代理 LocalAI diffusers 模型（/v1/images/generations）----
+const IMAGE_MODEL = process.env.LOCALAI_IMAGE_MODEL ?? "z-image-turbo";
+app.post("/api/image", async (c) => {
+  const ip = clientIp(c);
+  if (rateLimited(ip)) {
+    log("warn", "image/rate-limited", `ip=${ip}`);
+    return c.json({ error: "太多請求，請一分鐘後再試 😅" }, 429);
+  }
+  const { prompt, size } = await c.req.json().catch(() => ({}));
+  const clean = sanitizePreview(prompt ?? "", 500);
+  if (!clean.trim()) return c.json({ error: "沒有提示詞" }, 400);
+  const t0 = performance.now();
+  try {
+    const res = await fetch(`${LOCALAI}/v1/images/generations`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        model: IMAGE_MODEL,
+        prompt: clean,
+        size: size || "1024x1024",
+        n: 1,
+        // @ts-expect-error LocalAI 擴充參數
+        steps: 8, // turbo 模型 8 步即成
+        cfg_scale: 1.5,
+      }),
+      signal: AbortSignal.timeout(300_000), // 生圖最多等 5 分鐘
+    });
+    const data = await res.json();
+    if (!res.ok) throw new Error(`LocalAI ${res.status}: ${JSON.stringify(data).slice(0, 150)}`);
+    const b64 = data.data?.[0]?.b64_json;
+    if (!b64) throw new Error("回應中沒有圖片");
+    const ms = Math.round(performance.now() - t0);
+    log("info", "image/done", `${ms}ms · ${clean}`);
+    return c.json({ b64: b64, ms, size: size || "1024x1024" });
+  } catch (e) {
+    log("error", "image/failed", `${(e as Error).message} | ${clean}`);
+    return c.json({ error: (e as Error).message }, 502);
+  }
+});
+
 // 說明頁：無副檔名路由
 app.get("/moa", () => new Response(Bun.file("./public/moa.html")));
 app.get("/moe", () => new Response(Bun.file("./public/moe.html")));
@@ -390,6 +430,7 @@ app.get("/meeting-20260814", () =>
 );
 app.get("/history", () => new Response(Bun.file("./public/history.html")));
 app.get("/voice", () => new Response(Bun.file("./public/voice.html")));
+app.get("/gen-image", () => new Response(Bun.file("./public/gen-image.html")));
 
 app.use("*", serveStatic({ root: "./public" }));
 
