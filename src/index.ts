@@ -1,6 +1,7 @@
 import { Hono } from "hono";
 import { serveStatic } from "hono/bun";
 import { cors } from "hono/cors";
+import { Database } from "bun:sqlite";
 
 const LOCALAI = process.env.LOCALAI_URL ?? "http://127.0.0.1:8080";
 const MODEL = process.env.LOCALAI_MODEL ?? "josiefied-qwen3-8b-abliterated-mlx";
@@ -9,21 +10,63 @@ const STARTED_AT = new Date();
 
 const app = new Hono();
 
-// ---- 事件日誌（ring buffer，最多 300 筆）----
+// ---- 簡易 rate limit：每 IP 每分鐘最多 12 次 chat 請求（保護本機模型）----
+const RATE_LIMIT = 12;
+const RATE_WINDOW_MS = 60_000;
+const hits = new Map<string, number[]>();
+function rateLimited(ip: string): boolean {
+  const now = Date.now();
+  const arr = (hits.get(ip) ?? []).filter((t) => now - t < RATE_WINDOW_MS);
+  if (arr.length >= RATE_LIMIT) {
+    hits.set(ip, arr);
+    return true;
+  }
+  arr.push(now);
+  hits.set(ip, arr);
+  return false;
+}
+function clientIp(c: { req: { header(n: string): string | undefined } }): string {
+  // cloudflare tunnel → CF-Connecting-IP；一般代理 → X-Forwarded-For
+  return (
+    c.req.header("cf-connecting-ip") ||
+    c.req.header("x-forwarded-for")?.split(",")[0].trim() ||
+    "local"
+  );
+}
+
+// ---- 事件日誌：bun:sqlite 持久化（重啟不消失），僅保留最近 1000 筆 ----
 type LogEntry = {
   t: string; // ISO time
   level: "info" | "warn" | "error";
   event: string;
   detail?: string;
 };
-const logs: LogEntry[] = [];
-const MAX_LOGS = 300;
+const db = new Database("logs.db", { create: true });
+db.exec("PRAGMA journal_mode = WAL;");
+db.exec(`CREATE TABLE IF NOT EXISTS logs (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  t TEXT NOT NULL,
+  level TEXT NOT NULL,
+  event TEXT NOT NULL,
+  detail TEXT
+);`);
+db.exec("CREATE INDEX IF NOT EXISTS idx_logs_t ON logs(t);");
+const insertLog = db.prepare(
+  "INSERT INTO logs (t, level, event, detail) VALUES (?, ?, ?, ?)",
+);
+const trimLogs = db.prepare(
+  "DELETE FROM logs WHERE id <= (SELECT COALESCE(MAX(id),0)-1000 FROM logs)",
+);
 function log(level: LogEntry["level"], event: string, detail?: string) {
-  const entry: LogEntry = { t: new Date().toISOString(), level, event, detail };
-  logs.push(entry);
-  if (logs.length > MAX_LOGS) logs.shift();
-  const line = `[${entry.t}] ${level.toUpperCase()} ${event}${detail ? " — " + detail : ""}`;
-  console.log(line);
+  const t = new Date().toISOString();
+  insertLog.run(t, level, event, detail ?? null);
+  trimLogs.run();
+  console.log(`[${t}] ${level.toUpperCase()} ${event}${detail ? " — " + detail : ""}`);
+}
+function recentLogs(): LogEntry[] {
+  return db
+    .query("SELECT t, level, event, detail FROM logs ORDER BY id DESC LIMIT 300")
+    .all() as LogEntry[];
 }
 
 app.use("/api/*", cors());
@@ -50,8 +93,9 @@ app.get("/api/logs", async (c) => {
     localai = `down (${(e as Error).message})`;
   }
   const lagMs = Math.round(performance.now() - t0);
-  // 聚合統計（以 chat/* 事件為主）
-  const chatLogs = logs.filter((l) => l.event.startsWith("chat/"));
+  // 聚合統計（以 chat/* 事件為主，取最近 300 筆）
+  const entries = recentLogs();
+  const chatLogs = entries.filter((l) => l.event.startsWith("chat/"));
   const msList = chatLogs
     .map((l) => Number(l.detail?.match(/^(\d+)ms/)?.[1] ?? NaN))
     .filter((n) => Number.isFinite(n));
@@ -59,14 +103,24 @@ app.get("/api/logs", async (c) => {
     (acc, l) => acc + (Number(l.detail?.match(/↑(\d+)/)?.[1]) || 0),
     0,
   );
+  const sorted = [...msList].sort((a, b) => a - b);
+  const median = sorted.length
+    ? sorted[Math.floor(sorted.length / 2)]
+    : 0;
   const stats = {
     chatRequests: chatLogs.filter((l) => l.event === "chat/stream-done").length,
     aborted: chatLogs.filter((l) => l.event === "chat/stream-aborted").length,
     cancelled: chatLogs.filter((l) => l.event === "chat/client-cancelled").length,
     avgMs: msList.length ? Math.round(msList.reduce((a, b) => a + b, 0) / msList.length) : 0,
+    medianMs: median,
     maxMs: msList.length ? Math.max(...msList) : 0,
+    rateLimited: entries.filter((l) => l.event === "chat/rate-limited").length,
     promptTokensTotal: tokTotal,
-    errors: logs.filter((l) => l.level === "error").length,
+    errors: chatLogs.length
+      ? db
+          .query("SELECT COUNT(*) AS n FROM logs WHERE level='error'")
+          .get().n
+      : 0,
   };
   return c.json({
     now: new Date().toISOString(),
@@ -76,7 +130,7 @@ app.get("/api/logs", async (c) => {
     localaiLagMs: lagMs,
     model: MODEL,
     stats,
-    entries: [...logs].reverse(), // 新的在前
+    entries: recentLogs(), // 新的在前
   });
 });
 
@@ -85,23 +139,39 @@ app.get("/api/logs", async (c) => {
 // 連線會被切斷（瀏覽器端就是 "error in input stream"）。
 // 解法：每 15 秒送一列 `: ping` SSE 註解 — 對瀏覽器是無效註解、對 CDN 是活著的證明。
 app.post("/api/chat", async (c) => {
+  const ip = clientIp(c);
+  if (rateLimited(ip)) {
+    log("warn", `chat/rate-limited`, `ip=${ip}`);
+    return c.json({ error: "太多請求，請一分鐘後再試 😅" }, 429);
+  }
   const body = await c.req.json();
   const msgPreview = (body.messages?.at(-1)?.content ?? "").slice(0, 40);
   const mode = body.metadata?.mode || "normal";
   const t0 = performance.now();
-  let upstream: Response;
-  try {
-    upstream = await fetch(`${LOCALAI}/v1/chat/completions`, {
+  const payload = JSON.stringify({
+    ...body,
+    model: MODEL,
+    stream: true,
+    stream_options: { include_usage: true },
+  });
+  const callUpstream = () =>
+    fetch(`${LOCALAI}/v1/chat/completions`, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      // 伺服器端統一補上：串流 + usage 統計（token 記錄不依賴前端）
-      body: JSON.stringify({
-        ...body,
-        model: MODEL,
-        stream: true,
-        stream_options: { include_usage: true },
-      }),
+      body: payload,
     });
+  let upstream: Response;
+  try {
+    try {
+      upstream = await callUpstream();
+    } catch (firstErr) {
+      // MLX 後端偶爾卡死，LocalAI 會砍掉重建（約需數秒~數十秒）。
+      // 等 5 秒重試一次，通常第二發就成功。
+      log("warn", "chat/upstream-retrying", `${(firstErr as Error).message} | msg="${msgPreview}"`);
+      await new Promise((r) => setTimeout(r, 5000));
+      upstream = await callUpstream();
+      log("info", "chat/upstream-retry-ok", `msg="${msgPreview}"`);
+    }
   } catch (e) {
     log("error", "chat/upstream-unreachable", `${(e as Error).message} | msg="${msgPreview}"`);
     return c.json({ error: `LocalAI unreachable: ${(e as Error).message}` }, 502);
@@ -258,6 +328,10 @@ app.get("/log", () => new Response(Bun.file("./public/log.html")));
 app.get("/benben-save-tokens", () =>
   new Response(Bun.file("./public/benben-save-tokens.html")),
 );
+app.get("/meeting-20260814", () =>
+  new Response(Bun.file("./public/meeting-20260814.html")),
+);
+app.get("/history", () => new Response(Bun.file("./public/history.html")));
 
 app.use("*", serveStatic({ root: "./public" }));
 

@@ -1,0 +1,132 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>📦 版本歷史 /history</title>
+<style>
+  :root {
+    --bg: #0f1115; --panel: #171a21; --card: #1e222b; --line: #2a2f3a;
+    --text: #e8eaf0; --dim: #9aa3b2; --accent: #7c9cff; --accent2: #4ade80; --warn: #fbbf24;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--text); line-height: 1.7;
+    font-family: "PingFang TC", "Noto Sans TC", "Microsoft JhengHei", system-ui, sans-serif; }
+  .wrap { max-width: 860px; margin: 0 auto; padding: 24px 16px 60px; }
+  header nav { display: flex; gap: 10px; flex-wrap: wrap; margin-bottom: 20px; }
+  nav a { color: var(--accent); text-decoration: none; border: 1px solid var(--line);
+    background: var(--card); padding: 6px 14px; border-radius: 999px; font-size: .88rem; }
+  nav a:hover { border-color: var(--accent); }
+  nav a[aria-current] { background: rgba(124,156,255,.15); border-color: var(--accent); }
+  h1 { font-size: 1.5rem; }
+  .dim { color: var(--dim); }
+  .ver {
+    display: flex; gap: 14px; align-items: flex-start;
+    background: var(--panel); border: 1px solid var(--line); border-radius: 12px;
+    padding: 14px 18px; margin: 10px 0;
+  }
+  .ver .v {
+    flex: none; font-family: ui-monospace, monospace; font-weight: 700; color: var(--accent);
+    background: rgba(124,156,255,.1); border: 1px solid var(--accent); border-radius: 8px;
+    padding: 2px 10px; font-size: .85rem; margin-top: 2px;
+  }
+  .ver .body b.title { display: block; }
+  .ver .body .detail { color: var(--dim); font-size: .88rem; }
+  .ver .status { margin-left: auto; flex: none; font-size: .78rem; border-radius: 999px; padding: 2px 10px; }
+  .ver .status.done { color: var(--accent2); border: 1px solid var(--accent2); }
+  .ver .status.partial { color: var(--warn); border: 1px solid var(--warn); }
+  footer { color: var(--dim); font-size: .78rem; border-top: 1px solid var(--line); margin-top: 40px; padding-top: 14px; }
+  footer a { color: var(--accent); }
+</style>
+</head>
+<body>
+<div class="wrap">
+<header>
+  <nav>
+    <a href="/">🏠 聊天實驗室</a>
+    <a href="/log">🩺 日誌</a>
+    <a href="/meeting-20260814">📝 會議紀錄</a>
+    <a href="/history" aria-current="page">📦 版本歷史</a>
+  </nav>
+  <h1>📦 版本歷史</h1>
+  <p class="dim">版號規則：<code>v20260814-N</code>（日期-流水號）。此頁即專案的 CHANGELOG。</p>
+</header>
+
+<div class="ver"><span class="v">v20260814-14</span><div class="body">
+  <b class="title">Markdown 渲染修復 + /history 版控頁</b>
+  <span class="detail">AI 回覆現正確渲染標題/粗體/列表/程式碼區塊（安全 DOM 建構、零依賴、連結限 http(s)）；新增本頁。</span>
+</div><span class="status done">✅ 完成</span></div>
+
+<div class="ver"><span class="v">v20260814-13</span><div class="body">
+  <b class="title">Rate limit + 中位數延遲</b>
+  <span class="detail">每 IP 每分鐘 12 次（回 429），防 tunnel 陌生人濫用與注入探測；/log 加中位數（7.6s vs 平均 20s，冷啟動不再扭曲）。</span>
+</div><span class="status done">✅ 完成</span></div>
+
+<div class="ver"><span class="v">v20260814-12</span><div class="body">
+  <b class="title">SQLite 日誌 + 自動重試 + 停用壞模型</b>
+  <span class="detail">bun:sqlite 持久化（WAL、保留 1000 筆、重啟不消失）；/api/chat 失敗等 5 秒重試一次；壞 GGUF 模型移出 models/；修復 MLX 後端死鎖事件。</span>
+</div><span class="status done">✅ 完成</span></div>
+
+<div class="ver"><span class="v">v20260814-11</span><div class="body">
+  <b class="title">會議紀錄頁 /meeting-20260814</b>
+  <span class="detail">省 Token 會議摘要：討論重點、好建議、金句、延伸閱讀。</span>
+</div><span class="status done">✅ 完成</span></div>
+
+<div class="ver"><span class="v">v20260814-10</span><div class="body">
+  <b class="title">日誌自我優化第一輪</b>
+  <span class="detail">log 加 token 統計（↑↓）、模式標記、聚合 stats；/log 九格面板；修 usage 解析 bug。</span>
+</div><span class="status done">✅ 完成</span></div>
+
+<div class="ver"><span class="v">v20260814-9</span><div class="body">
+  <b class="title">修「error in input stream」+ /log 上線</b>
+  <span class="detail">SSE 心跳（15s `: ping`）防 Cloudflare 砍閒置串流；前端串流中斷保留已收內容；/log 健康面板＋事件日誌。</span>
+</div><span class="status done">✅ 完成</span></div>
+
+<div class="ver"><span class="v">v20260814-8</span><div class="body">
+  <b class="title">ELI5 省 Token 頁 /benben-save-tokens</b>
+  <span class="detail">BenBen 簡報中文 ELI5 版：積木比喻、58→6→2 token 實測、rtk、組合拳。</span>
+</div><span class="status done">✅ 完成</span></div>
+
+<div class="ver"><span class="v">v20260814-7</span><div class="body">
+  <b class="title">MoA / MoE 說明頁</b>
+  <span class="detail">/moa（Hermes MoA 官方文件中文版）與 /moe（MoA vs MoE 比較：顧問團 vs 腦內分工）。</span>
+</div><span class="status done">✅ 完成</span></div>
+
+<div class="ver"><span class="v">v20260814-6</span><div class="body">
+  <b class="title">回應 meta 統計升級</b>
+  <span class="detail">🕒時間 · 秒數 · 字數 · ↑↓tokens（串流 usage）· ⚡快取指標（多輪 237→16 tok 實證）。</span>
+</div><span class="status done">✅ 完成</span></div>
+
+<div class="ver"><span class="v">v20260814-5</span><div class="body">
+  <b class="title">Matt Pocock Skills 五模式</b>
+  <span class="detail">Grilling 拷問、Wait-What、To-Questionnaire、Teach、Writing-for-Agents（MIT，依原文改編）。</span>
+</div><span class="status done">✅ 完成</span></div>
+
+<div class="ver"><span class="v">v20260814-4</span><div class="body">
+  <b class="title">Token 計算器</b>
+  <span class="detail">本機 Qwen3 真實 tokenizer 即時計算；中文 1.6 字元/token vs 英文 3.1 的實證面板。</span>
+</div><span class="status done">✅ 完成</span></div>
+
+<div class="ver"><span class="v">v20260814-3</span><div class="body">
+  <b class="title">對話模式（6 種）</b>
+  <span class="detail">Caveman/Lit/Full/Ultra/Wenyan/落落長廢話生成器；修 thinking 吃光 token 預算的 bug（enable_thinking=false）。</span>
+</div><span class="status done">✅ 完成</span></div>
+
+<div class="ver"><span class="v">v20260814-2</span><div class="body">
+  <b class="title">bun + hono 網站初版</b>
+  <span class="detail">聊天（串流）、localStorage 歷史、模型名稱、推薦連結、prompt cache 一鍵實測。</span>
+</div><span class="status done">✅ 完成</span></div>
+
+<div class="ver"><span class="v">v20260814-1</span><div class="body">
+  <b class="title">LocalAI 安裝 + 模型部署</b>
+  <span class="detail">brew 安裝 LocalAI 4.8.2；llama-cpp 後端與 macOS 15 不相容 → 改 MLX 路線（mlx 0.26.3 + mlx-lm 0.26.4 + Metal 3），部署 Josiefied-Qwen3-8B-abliterated-4bit。</span>
+</div><span class="status partial">⚠️ GGUF 模型不可用（已於 v12 停用）</span></div>
+
+<footer>
+  📦 版號 v20260814-14 · 由 GLM-5.3 維護 ·
+  <a href="/">回首頁</a> ·
+  <a href="https://github.com/tboydar/localai-lab" target="_blank" rel="noopener">GitHub</a>
+</footer>
+</div>
+</body>
+</html>

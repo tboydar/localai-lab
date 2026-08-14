@@ -2,6 +2,11 @@
 *.png
 chat-transcript.txt
 
+# SQLite 日誌
+*.db
+*.db-wal
+*.db-shm
+
 # 日誌
 *.log
 

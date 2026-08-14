@@ -1,0 +1,134 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>📝 會議紀錄 2026-08-14 — 省 Token</title>
+<style>
+  :root {
+    --bg: #0f1115; --panel: #171a21; --card: #1e222b; --line: #2a2f3a;
+    --text: #e8eaf0; --dim: #9aa3b2; --accent: #7c9cff; --accent2: #4ade80; --warn: #fbbf24; --pink: #f472b6;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--text); line-height: 1.75;
+    font-family: "PingFang TC", "Noto Sans TC", "Microsoft JhengHei", system-ui, sans-serif; }
+  .wrap { max-width: 860px; margin: 0 auto; padding: 24px 16px 60px; }
+  header nav { display: flex; gap: 10px; flex-wrap: wrap; margin-bottom: 20px; }
+  nav a { color: var(--accent); text-decoration: none; border: 1px solid var(--line);
+    background: var(--card); padding: 6px 14px; border-radius: 999px; font-size: .88rem; }
+  nav a:hover { border-color: var(--accent); }
+  nav a[aria-current] { background: rgba(124,156,255,.15); border-color: var(--accent); }
+  h1 { font-size: 1.5rem; } h2 { color: var(--accent); font-size: 1.15rem; margin-top: 2em; }
+  .card { background: var(--panel); border: 1px solid var(--line); border-radius: 12px; padding: 16px 20px; margin: 14px 0; }
+  .dim { color: var(--dim); } .good { color: var(--accent2); } .warn { color: var(--warn); }
+  table { border-collapse: collapse; width: 100%; font-size: .88rem; }
+  th, td { border: 1px solid var(--line); padding: 8px 10px; text-align: left; vertical-align: top; }
+  th { background: var(--card); color: var(--accent); }
+  blockquote {
+    margin: 12px 0; padding: 12px 18px; border-left: 4px solid var(--pink);
+    background: rgba(244,114,182,.06); border-radius: 0 10px 10px 0; font-size: 1.02rem;
+  }
+  blockquote .who { display: block; font-size: .8rem; color: var(--dim); margin-bottom: 4px; }
+  code { font-family: ui-monospace, monospace; background: var(--card); border: 1px solid var(--line); border-radius: 6px; padding: 1px 6px; font-size: .85em; }
+  ul, ol { padding-left: 1.4em; }
+  li { margin: 6px 0; }
+  .tag { display: inline-block; font-size: .75rem; border: 1px solid var(--line); border-radius: 999px;
+    padding: 2px 10px; margin: 2px 4px 2px 0; color: var(--dim); }
+  .tag.hot { border-color: var(--warn); color: var(--warn); }
+  footer { color: var(--dim); font-size: .78rem; border-top: 1px solid var(--line); margin-top: 40px; padding-top: 14px; }
+  footer a { color: var(--accent); }
+</style>
+</head>
+<body>
+<div class="wrap">
+<header>
+  <nav>
+    <a href="/">🏠 聊天實驗室</a>
+    <a href="/benben-save-tokens">🍭 ELI5 省 Token</a>
+    <a href="/moa">🎯 MoA</a>
+    <a href="/moe">🧩 MoA vs MoE</a>
+    <a href="/meeting-20260814" aria-current="page">📝 會議紀錄</a>
+  </nav>
+  <h1>📝 會議紀錄：AI Agent 如何節省 Token</h1>
+  <p class="dim">📅 2026-08-14 · 形式：線上視訊＋直播逐字稿 · 與會：BenBen、賽老師、Ryzen、Tiffany、芝麻、素然、26、打靶 等</p>
+</header>
+
+<h2>🎯 一句話總結</h2>
+<div class="card">
+  <p style="margin:.2em 0;font-size:1.05rem">
+    Token 貴的不是只有錢 — 是<b>成本 × 延遲 × 上限 × 專注</b>四件事。
+    解法是一套組合拳：<b class="good">壓語言（caveman/文言）＋壓工具輸出（rtk）＋
+    把簡單工作交給便宜模型 ＋ 過長上下文就交接（session handoff）</b>。
+  </p>
+</div>
+
+<h2>📚 討論重點</h2>
+<div class="card">
+  <ol>
+    <li><b>起因</b>：有人一天燒完一週 $200 額度 — 檢視 token 分佈後發現<b>快取讀取占 94.8%（先前 98–99%）</b>，即「每次回答都重讀全部上下文」。</li>
+    <li><b>快取是什麼</b>（白話版）：把一首詩丟給 AI 之後繼續追問，它<b>每次都重新載入整首詩</b>；重複部分算快取、計費約 1 折，但量太大仍是錢坑。</li>
+    <li><b>caveman 語言壓縮</b>（穴居人模式）：四檔 <code>lite → full → ultra → wenyan</code>。文言模式因「token 按字元計價」，中文/文言特別省；<b>選中文基底模型（如 GLM）效果更好</b>。</li>
+    <li><b>rtk（Rust Token Killer）</b>：CLI proxy + hook，自動過濾 <code>git status</code> 等指令輸出再餵給模型，宣稱省 60–90%，零操作。</li>
+    <li><b>便宜模型 delegation</b>：資訊讀取、翻 repo 等簡單任務先派給便宜/免費模型；「給它最爛的模型，直到剛剛好夠好」。</li>
+    <li><b>Session handoff（任務交接）</b>：把開發任務切塊，每塊結束就開新 session，不帶舊上下文；前提是 agent 要乖乖寫<b>統一規格的交接文件</b>，像公司部門協作。</li>
+    <li><b>Work Ledger 看板</b>：跨 repo 多 agent 同時開發時，用交接卡片記錄「誰正在做什麼」，避免重工與睡醒忘記進度。</li>
+    <li><b>MoA vs MoE</b>（熱烈討論）：MoA＝問一排顧問再匯總（更完整但更貴）；MoE＝前台自動把問題路由給對的專家（模型內建）。</li>
+    <li><b>其他</b>：sub-agent 分工、openrouter 免費模型、朋友共享額度、語音轉錄後要做「文字清洗」（錯字＋專屬名詞）。</li>
+  </ol>
+</div>
+
+<h2>💡 好建議（精選）</h2>
+<div class="card">
+  <ul>
+    <li><b>🥇 先裝省 token 基本款</b>：caveman（管出）+ rtk（管進）先裝起來，「其他很玄的 skill 可以緩緩」。</li>
+    <li><b>📊 先量測再優化</b>：自己寫（或讓 agent 寫）一個 token 用量記錄系統，看分布才知道錢燒在哪。</li>
+    <li><b>📝 交接文件要寫到「下一個部門聽得懂」</b>：切 session 省 token 的前提是交接品質。</li>
+    <li><b>🪶 給它最爛的模型，直到剛剛好夠好</b>：明確指派任務類型給對應等級的模型，手動分配比讓模型自己選更準。</li>
+    <li><b>📖 學東西的方法</b>：把網頁/影片丟給 AI 之後，別只叫它摘要 — 針對你關心的問題去問它。</li>
+    <li><b>🧹 轉錄文字要清洗</b>：語音逐字稿先洗過（錯字、專屬名詞如暱稱）再餵 agent。</li>
+    <li><b>🈶 中文任務用中文基底模型</b>：文言/中文模式在中文語料訓練的模型上表現更好。</li>
+  </ul>
+</div>
+
+<h2>🌟 金句</h2>
+<div class="card">
+  <blockquote><span class="who">— 關於分享文化</span>
+    「你講了你分享了，也許會講錯，但講錯了大家會告訴你錯在哪邊 — 這是一個非常健康的循環。」
+  </blockquote>
+  <blockquote><span class="who">— 關於模型分工</span>
+    「把簡單的工作丟給便宜的勞工。」「我會給它最爛的模型，直到它剛剛好夠好。」
+  </blockquote>
+  <blockquote><span class="who">— 關於任務交接</span>
+    「這個部門把事情幹完就丟給下一個部門，不要累死第一個部門。交接最重要的事情是：文件要寫到下一個部門聽得懂。」
+  </blockquote>
+  <blockquote><span class="who">— 關於學習</span>
+    「學會一個東西，就是想辦法講解到你爸都能聽懂。」
+  </blockquote>
+  <blockquote><span class="who">— 關於 MoA（混合代理）</span>
+    「你問要不要辭職，芝麻說工作難找不要辭；我說一定辭；BenBen 客觀分析 — MOA 就是把每個人的答案匯總成一個非常完整的答案。但每位顧問都要收一次顧問費。」
+  </blockquote>
+  <blockquote><span class="who">— 關於 MoE（混合專家）</span>
+    「今天有個前台人員，聽到『怎麼種咖啡』就把問題轉給賽老師 — MoE 做的就是這件事。」
+  </blockquote>
+  <blockquote><span class="who">— 關於平台設計</span>
+    「一定要確保每個人在這裡得到的東西，不是綁住你的枷鎖 — 離開之前，可以把你學到的全部帶走。」
+  </blockquote>
+</div>
+
+<h2>🔗 延伸閱讀（本站其實都做成了頁面！）</h2>
+<div class="card">
+  <ul>
+    <li>🦴 caveman / 📜 wenyan 模式 → <a href="/" style="color:var(--accent2)">首頁聊天模式選單</a>（真人實測）</li>
+    <li>🍭 今天的簡報整理 → <a href="/benben-save-tokens" style="color:var(--accent2)">ELI5 省 Token 指南</a></li>
+    <li>🎯🧩 MoA / MoE 白話比較 → <a href="/moa" style="color:var(--accent2)">/moa</a> · <a href="/moe" style="color:var(--accent2)">/moe</a>（含顧問團比喻）</li>
+    <li>⚡ 快取讀取占 94.8% 的問題 → <a href="/" style="color:var(--accent2)">首頁 prompt cache 實測</a>（親眼看重算 token 從 86 掉到 1）</li>
+  </ul>
+</div>
+
+<footer>
+  由 GLM-5.3 依會議逐字稿整理（2026-08-14）· 暱稱沿用會議中之稱呼 ·
+  僅記錄技術討論與公開分享內容
+</footer>
+</div>
+</body>
+</html>

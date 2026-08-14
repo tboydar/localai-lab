@@ -112,6 +112,21 @@
     display: inline-block; margin-bottom: 6px; font-size: .72rem; color: var(--accent);
     border: 1px solid var(--accent); border-radius: 999px; padding: 1px 8px;
   }
+  /* Markdown 渲染樣式（訊息內） */
+  .msg .md-h { margin: .5em 0 .25em; font-size: 1em; color: var(--accent); font-weight: 700; }
+  .msg .md-p { margin: .3em 0; }
+  .msg ul, .msg ol { margin: .3em 0; padding-left: 1.4em; }
+  .msg li { margin: .15em 0; }
+  .msg blockquote.md-quote {
+    margin: .4em 0; padding: .3em .8em; border-left: 3px solid var(--line);
+    color: var(--dim);
+  }
+  .msg pre {
+    background: var(--card); border: 1px solid var(--line); border-radius: 8px;
+    padding: 8px 10px; margin: .4em 0; overflow-x: auto; font-size: .8rem;
+  }
+  .msg code { background: var(--card); border: 1px solid var(--line); border-radius: 4px; padding: 0 4px; font-size: .85em; }
+  .msg pre code, .msg pre { font-family: ui-monospace, monospace; }
   #cache-result { margin-top: 4px; }
 </style>
 </head>
@@ -305,6 +320,92 @@ function cheer() {
   setTimeout(() => { cheerEl.textContent = msg; cheerEl.style.opacity = 1; }, 300);
 }
 
+// ---- 安全的迷你 Markdown 渲染（DOM 建構，零依賴，無 XSS 風險）----
+// 支援：### 標題、**粗體**、*斜體*、`行內碼`、```程式碼區塊```、- 列表、> 引用、連結 [字](url)
+function renderMarkdown(container, src) {
+  container.textContent = ""; // 清空重繪（串流期間每 chunk 重畫一次）
+  const lines = src.split("\n");
+  let i = 0;
+  const inline = (parent, text) => {
+    // 行內解析：`code` > **bold** > *italic* > [text](url)
+    const re = /(`[^`]+`|\*\*[^*]+\*\*|\*[^*]+\*|\[[^\]]+\]\((https?:\/\/[^)\s]+)\))/g;
+    let last = 0, m;
+    while ((m = re.exec(text)) !== null) {
+      if (m.index > last) parent.appendChild(document.createTextNode(text.slice(last, m.index)));
+      const tok = m[0];
+      if (tok.startsWith("`")) {
+        const code = document.createElement("code"); code.textContent = tok.slice(1, -1);
+        parent.appendChild(code);
+      } else if (tok.startsWith("**")) {
+        const b = document.createElement("b"); b.textContent = tok.slice(2, -2);
+        parent.appendChild(b);
+      } else if (tok.startsWith("*")) {
+        const em = document.createElement("em"); em.textContent = tok.slice(1, -1);
+        parent.appendChild(em);
+      } else {
+        // 連結：只允許 http(s)，target=_blank + rel noopener
+        const a = document.createElement("a");
+        a.href = m[1]; a.target = "_blank"; a.rel = "noopener noreferrer";
+        a.textContent = tok.slice(1, tok.indexOf("]"));
+        parent.appendChild(a);
+      }
+      last = m.index + tok.length;
+    }
+    if (last < text.length) parent.appendChild(document.createTextNode(text.slice(last)));
+  };
+  while (i < lines.length) {
+    const line = lines[i];
+    if (line.startsWith("```")) {
+      // 程式碼區塊：收集到收尾 ``` 或結尾
+      const buf = [];
+      i++;
+      while (i < lines.length && !lines[i].startsWith("```")) { buf.push(lines[i]); i++; }
+      i++; // 跳過收尾 ```
+      const pre = document.createElement("pre");
+      pre.textContent = buf.join("\n");
+      container.appendChild(pre);
+      continue;
+    }
+    if (/^#{1,4}\s/.test(line)) {
+      const h = document.createElement("h4"); // 固定 h4 避免破壞頁面層級，粗細用 CSS
+      h.className = "md-h";
+      inline(h, line.replace(/^#+\s/, ""));
+      container.appendChild(h);
+    } else if (/^[-*•]\s+/.test(line)) {
+      const ul = document.createElement("ul");
+      while (i < lines.length && /^[-*•]\s+/.test(lines[i])) {
+        const li = document.createElement("li");
+        inline(li, lines[i].replace(/^[-*•]\s+/, ""));
+        ul.appendChild(li); i++;
+      }
+      container.appendChild(ul);
+      continue;
+    } else if (/^\d+[.、)]\s+/.test(line)) {
+      const ol = document.createElement("ol");
+      while (i < lines.length && /^\d+[.、)]\s+/.test(lines[i])) {
+        const li = document.createElement("li");
+        inline(li, lines[i].replace(/^\d+[.、)]\s+/, ""));
+        ol.appendChild(li); i++;
+      }
+      container.appendChild(ol);
+      continue;
+    } else if (line.startsWith("> ")) {
+      const q = document.createElement("blockquote");
+      q.className = "md-quote";
+      inline(q, line.slice(2));
+      container.appendChild(q);
+    } else if (line.trim() === "") {
+      // 跳過空行（段落間距交給 CSS margin）
+    } else {
+      const p = document.createElement("p");
+      p.className = "md-p";
+      inline(p, line);
+      container.appendChild(p);
+    }
+    i++;
+  }
+}
+
 function addMsg(role, text, meta, think) {
   const div = document.createElement("div");
   div.className = "msg " + (role === "user" ? "user" : "bot");
@@ -313,7 +414,11 @@ function addMsg(role, text, meta, think) {
     t.className = "think"; t.textContent = "💭 " + think;
     div.appendChild(t);
   }
-  div.appendChild(document.createTextNode(text));
+  if (role === "bot") {
+    renderMarkdown(div, text || "…"); // AI 回覆走 Markdown 渲染
+  } else {
+    div.appendChild(document.createTextNode(text));
+  }
   if (meta) {
     const m = document.createElement("span");
     m.className = "meta"; m.textContent = meta;
@@ -387,13 +492,15 @@ form.addEventListener("submit", async (e) => {
             if (j.usage) usage = j.usage;
           } catch {}
         }
-      botDiv.innerHTML = "";
+      botDiv.textContent = "";
       if (think) {
         const t = document.createElement("div");
         t.className = "think"; t.textContent = "💭 " + think.slice(-600);
         botDiv.appendChild(t);
       }
-      botDiv.appendChild(document.createTextNode(content || "…"));
+      const md = document.createElement("div");
+      renderMarkdown(md, content || "…");
+      botDiv.appendChild(md);
       chatEl.scrollTop = chatEl.scrollHeight;
     }
     } catch (streamErr) {

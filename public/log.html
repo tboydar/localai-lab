@@ -91,6 +91,8 @@ async function refresh() {
       { l: "⏱️ 後端回應", v: d.localaiLagMs + " ms", cls: d.localaiLagMs < 1000 ? "ok" : "bad" },
       { l: "💬 對話完成數", v: String(d.stats.chatRequests), cls: "" },
       { l: "⚡ 平均延遲", v: d.stats.avgMs >= 10000 ? (d.stats.avgMs/1000).toFixed(1)+"s" : d.stats.avgMs+"ms", cls: "" },
+      { l: "📐 中位數延遲", v: d.stats.medianMs >= 10000 ? (d.stats.medianMs/1000).toFixed(1)+"s" : d.stats.medianMs+"ms", cls: "" },
+      { l: "🚦 限流擋下", v: String(d.stats.rateLimited ?? 0), cls: (d.stats.rateLimited ?? 0) > 0 ? "bad" : "ok" },
       { l: "🐌 最慢一則", v: d.stats.maxMs >= 10000 ? (d.stats.maxMs/1000).toFixed(1)+"s" : d.stats.maxMs+"ms", cls: d.stats.maxMs > 20000 ? "bad" : "" },
       { l: "🧮 輸入 tokens 累計", v: d.stats.promptTokensTotal >= 10000 ? (d.stats.promptTokensTotal/1000).toFixed(1)+"k" : String(d.stats.promptTokensTotal), cls: "" },
       { l: "🔗 串流中斷/取消", v: d.stats.aborted + " / " + d.stats.cancelled, cls: (d.stats.aborted+d.stats.cancelled) > 0 ? "bad" : "ok" },
