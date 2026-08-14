@@ -379,7 +379,8 @@ app.post("/api/tts", async (c) => {
 app.get("/api/tts/voices", (c) => c.json({ voices: TTS_VOICES }));
 
 // ---- 本機生圖：代理 LocalAI diffusers 模型（/v1/images/generations）----
-const IMAGE_MODEL = process.env.LOCALAI_IMAGE_MODEL ?? "z-image-turbo";
+const IMAGE_MODEL =
+  process.env.LOCALAI_IMAGE_MODEL ?? "z-image-turbo-diffusers";
 app.post("/api/image", async (c) => {
   const ip = clientIp(c);
   if (rateLimited(ip)) {
@@ -390,8 +391,8 @@ app.post("/api/image", async (c) => {
   const clean = sanitizePreview(prompt ?? "", 500);
   if (!clean.trim()) return c.json({ error: "沒有提示詞" }, 400);
   const t0 = performance.now();
-  try {
-    const res = await fetch(`${LOCALAI}/v1/images/generations`, {
+  const generate = () =>
+    fetch(`${LOCALAI}/v1/images/generations`, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({
@@ -402,12 +403,29 @@ app.post("/api/image", async (c) => {
         // @ts-expect-error LocalAI 擴充參數
         steps: 8, // turbo 模型 8 步即成
         cfg_scale: 1.5,
+        response_format: "b64_json",
       }),
-      signal: AbortSignal.timeout(300_000), // 生圖最多等 5 分鐘
+      signal: AbortSignal.timeout(600_000), // 首次載入模型需數分鐘，最多等 10 分鐘
     });
+  try {
+    let res: Response;
+    try {
+      res = await generate();
+    } catch (firstErr) {
+      // MPS 上 diffusers 偶爾在連續生成後失敗：等 8 秒重試一次通常就成功
+      log("warn", "image/retrying", `${(firstErr as Error).message} | ${clean}`);
+      await new Promise((r) => setTimeout(r, 8000));
+      res = await generate();
+    }
     const data = await res.json();
     if (!res.ok) throw new Error(`LocalAI ${res.status}: ${JSON.stringify(data).slice(0, 150)}`);
-    const b64 = data.data?.[0]?.b64_json;
+    let b64 = data.data?.[0]?.b64_json;
+    if (!b64 && data.data?.[0]?.url) {
+      // LocalAI 可能回 URL 而非 b64：伺服器端抓回來轉 base64
+      const img = await fetch(data.data[0].url, { signal: AbortSignal.timeout(30_000) });
+      const buf = await img.arrayBuffer();
+      b64 = Buffer.from(buf).toString("base64");
+    }
     if (!b64) throw new Error("回應中沒有圖片");
     const ms = Math.round(performance.now() - t0);
     log("info", "image/done", `${ms}ms · ${clean}`);
