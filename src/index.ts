@@ -8,6 +8,15 @@ const MODEL = process.env.LOCALAI_MODEL ?? "josiefied-qwen3-8b-abliterated-mlx";
 const PORT = Number(process.env.PORT ?? 3000);
 const STARTED_AT = new Date();
 
+// 日誌安全：訊息預覽需消毒，防止 log forging（把換行/控制字元拿掉，
+// 攻擊者就無法用訊息內容偽造出「新的日誌行」）
+function sanitizePreview(s: unknown, max = 40): string {
+  return String(s ?? "")
+    .replace(/[\u0000-\u001f\u007f]/g, " ") // 換行、tab、控制字元（防 log forging）
+    .replace(/[<>]/g, "") // < > 拿掉，降低 HTML 注入面
+    .slice(0, max);
+}
+
 const app = new Hono();
 
 // ---- 簡易 rate limit：每 IP 每分鐘最多 30 次 chat 請求（保護本機模型）----
@@ -16,6 +25,12 @@ const RATE_WINDOW_MS = 60_000;
 const hits = new Map<string, number[]>();
 function rateLimited(ip: string): boolean {
   const now = Date.now();
+  if (hits.size > 1000) {
+    // 順手清掉過期 IP，避免 Map 無限成長
+    for (const [k, v] of hits) {
+      if (v.every((t) => now - t >= RATE_WINDOW_MS)) hits.delete(k);
+    }
+  }
   const arr = (hits.get(ip) ?? []).filter((t) => now - t < RATE_WINDOW_MS);
   if (arr.length >= RATE_LIMIT) {
     hits.set(ip, arr);
@@ -145,7 +160,7 @@ app.post("/api/chat", async (c) => {
     return c.json({ error: "太多請求，請一分鐘後再試 😅" }, 429);
   }
   const body = await c.req.json();
-  const msgPreview = (body.messages?.at(-1)?.content ?? "").slice(0, 40);
+  const msgPreview = sanitizePreview(body.messages?.at(-1)?.content ?? "");
   const mode = body.metadata?.mode || "normal";
   const t0 = performance.now();
   const payload = JSON.stringify({
