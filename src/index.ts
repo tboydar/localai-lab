@@ -10,8 +10,8 @@ const STARTED_AT = new Date();
 
 const app = new Hono();
 
-// ---- 簡易 rate limit：每 IP 每分鐘最多 12 次 chat 請求（保護本機模型）----
-const RATE_LIMIT = 12;
+// ---- 簡易 rate limit：每 IP 每分鐘最多 30 次 chat 請求（保護本機模型）----
+const RATE_LIMIT = 30;
 const RATE_WINDOW_MS = 60_000;
 const hits = new Map<string, number[]>();
 function rateLimited(ip: string): boolean {
