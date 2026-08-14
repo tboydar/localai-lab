@@ -1,0 +1,558 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>LocalAI 聊天實驗室</title>
+<style>
+  :root {
+    --bg: #0f1115; --panel: #171a21; --card: #1e222b; --line: #2a2f3a;
+    --text: #e8eaf0; --dim: #9aa3b2; --accent: #7c9cff; --accent2: #4ade80;
+    --warn: #fbbf24; --user-bubble: #2b3a5e; --bot-bubble: #262a33;
+    font-size: 16px;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0; background: var(--bg); color: var(--text);
+    font-family: "PingFang TC", "Noto Sans TC", "Microsoft JhengHei", system-ui, sans-serif;
+    display: flex; flex-direction: column; min-height: 100vh;
+  }
+  header {
+    padding: 14px 20px; background: var(--panel); border-bottom: 1px solid var(--line);
+    display: flex; flex-wrap: wrap; gap: 10px; align-items: center; justify-content: space-between;
+  }
+  header h1 { font-size: 1.15rem; margin: 0; }
+  .model-chip {
+    background: var(--card); border: 1px solid var(--line); border-radius: 999px;
+    padding: 4px 12px; font-size: .8rem; color: var(--accent); font-family: ui-monospace, monospace;
+  }
+  .invite {
+    color: var(--accent2); text-decoration: none; font-size: .85rem;
+    border: 1px solid var(--accent2); border-radius: 999px; padding: 4px 12px;
+  }
+  .invite:hover { background: rgba(74,222,128,.12); }
+  main { flex: 1; display: flex; flex-direction: column; max-width: 860px; width: 100%; margin: 0 auto; padding: 12px; gap: 12px; }
+  #cheer {
+    text-align: center; color: var(--warn); font-size: .9rem; min-height: 1.4em;
+    transition: opacity .4s;
+  }
+  #chat {
+    flex: 1; overflow-y: auto; display: flex; flex-direction: column; gap: 10px;
+    padding: 8px; background: var(--panel); border: 1px solid var(--line); border-radius: 12px;
+    min-height: 320px;
+  }
+  .msg { max-width: 82%; padding: 10px 14px; border-radius: 14px; white-space: pre-wrap; word-break: break-word; line-height: 1.55; }
+  .msg.user { align-self: flex-end; background: var(--user-bubble); border-bottom-right-radius: 4px; }
+  .msg.bot  { align-self: flex-start; background: var(--bot-bubble); border-bottom-left-radius: 4px; }
+  .msg .meta { display: block; font-size: .72rem; color: var(--dim); margin-top: 6px; font-family: ui-monospace, monospace; }
+  .think { color: var(--dim); font-size: .85rem; border-left: 3px solid var(--line); padding-left: 10px; margin-bottom: 8px; }
+  form { display: flex; gap: 8px; }
+  input#prompt {
+    flex: 1; padding: 12px 14px; border-radius: 10px; border: 1px solid var(--line);
+    background: var(--card); color: var(--text); font-size: 1rem; font-family: inherit;
+  }
+  input#prompt:focus { outline: 2px solid var(--accent); }
+  button {
+    padding: 12px 18px; border: none; border-radius: 10px; cursor: pointer;
+    font-size: .95rem; font-family: inherit; font-weight: 600;
+  }
+  button.send { background: var(--accent); color: #0b0d12; }
+  button.send:disabled { opacity: .5; cursor: wait; }
+  button.ghost { background: var(--card); color: var(--text); border: 1px solid var(--line); }
+  button.danger { background: transparent; color: var(--warn); border: 1px solid var(--warn); }
+  .toolbar { display: flex; gap: 8px; flex-wrap: wrap; }
+  section.cache {
+    background: var(--panel); border: 1px solid var(--line); border-radius: 12px; padding: 16px;
+  }
+  section.tokenizer { background: var(--panel); border: 1px solid var(--line); border-radius: 12px; padding: 16px; }
+  section.tokenizer h2 { margin: 0 0 8px; font-size: 1rem; color: var(--accent); }
+  section.tokenizer p.desc { color: var(--dim); font-size: .88rem; line-height: 1.6; margin: 0 0 12px; }
+  textarea#tok-input {
+    width: 100%; min-height: 90px; padding: 12px 14px; border-radius: 10px; border: 1px solid var(--line);
+    background: var(--card); color: var(--text); font-size: .95rem; font-family: inherit; resize: vertical;
+  }
+  textarea#tok-input:focus { outline: 2px solid var(--accent); }
+  .tok-stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(120px, 1fr)); gap: 10px; margin: 12px 0; }
+  #tok-visual {
+    display: flex; flex-wrap: wrap; gap: 4px; max-height: 140px; overflow-y: auto;
+    background: var(--card); border: 1px solid var(--line); border-radius: 10px; padding: 8px;
+  }
+  .tok-chip {
+    font-family: ui-monospace, monospace; font-size: .72rem; padding: 2px 7px;
+    border-radius: 6px; background: rgba(124,156,255,.15); color: var(--accent); cursor: default;
+  }
+  section.cache h2 { margin: 0 0 8px; font-size: 1rem; color: var(--accent); }
+  section.cache p { color: var(--dim); font-size: .88rem; line-height: 1.6; margin: 0 0 12px; }
+  .cache-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 10px; margin-bottom: 12px; }
+  .stat { background: var(--card); border: 1px solid var(--line); border-radius: 10px; padding: 10px 12px; text-align: center; }
+  .stat .label { font-size: .75rem; color: var(--dim); }
+  .stat .value { font-size: 1.35rem; font-weight: 700; font-family: ui-monospace, monospace; margin-top: 4px; }
+  .stat .value.good { color: var(--accent2); }
+  .bar-wrap { background: var(--card); border-radius: 6px; height: 10px; overflow: hidden; margin: 4px 0 12px; }
+  .bar { height: 100%; background: var(--accent); width: 0; transition: width .6s; }
+  .bar.warm { background: var(--accent2); }
+  .bar-note { font-size: .75rem; color: var(--dim); margin: -8px 0 12px; }
+  footer {
+    padding: 12px 20px; text-align: center; color: var(--dim); font-size: .78rem;
+    border-top: 1px solid var(--line);
+  }
+  footer a { color: var(--accent); }
+  .status { font-size: .78rem; color: var(--dim); }
+  .mode-bar {
+    display: flex; align-items: center; gap: 10px; flex-wrap: wrap;
+    padding: 10px 12px; background: var(--panel); border: 1px solid var(--line); border-radius: 12px;
+  }
+  .mode-bar label { font-size: .88rem; color: var(--dim); }
+  select#mode {
+    background: var(--card); color: var(--text); border: 1px solid var(--line);
+    border-radius: 8px; padding: 6px 10px; font-size: .9rem; font-family: inherit; cursor: pointer;
+  }
+  select#mode:focus { outline: 2px solid var(--accent); }
+  .msg .mode-tag {
+    display: inline-block; margin-bottom: 6px; font-size: .72rem; color: var(--accent);
+    border: 1px solid var(--accent); border-radius: 999px; padding: 1px 8px;
+  }
+  #cache-result { margin-top: 4px; }
+</style>
+</head>
+<body>
+<header>
+  <h1>🧪 LocalAI 聊天實驗室</h1>
+  <span class="model-chip" id="model-chip">載入中…</span>
+  <a class="invite" href="/moa">🎯 MoA 說明</a>
+  <a class="invite" href="/moe">🧩 MoA vs MoE</a>
+  <a class="invite" href="https://local.ai/tboydar/invite" target="_blank" rel="noopener">💚 推薦註冊 local.ai</a>
+</header>
+
+<main>
+  <div id="cheer"></div>
+
+  <div id="chat" aria-live="polite"></div>
+
+  <div class="mode-bar">
+    <label for="mode">🎭 模式：</label>
+    <select id="mode">
+      <option value="normal">一般模式</option>
+      <option value="caveman">🦴 Caveman 穴居人</option>
+      <option value="lit">🔥 Lit 網感爆棚</option>
+      <option value="full">📖 Full 完整詳解</option>
+      <option value="ultra">🚀 Ultra 極限深度</option>
+      <option value="wenyan">📜 Wenyan 文言文</option>
+      <option value="fluff">🎤 落落長廢話生成器</option>
+      <optgroup label="— Matt Pocock Skills —">
+        <option value="grilling">🎯 Grilling 拷問模式</option>
+        <option value="waitwhat">🤔 Wait-What 重新解釋</option>
+        <option value="questionnaire">📋 To-Questionnaire 問卷產生</option>
+        <option value="teach">🧑‍🏫 Teach 教學模式</option>
+        <option value="agentswriting">✍️ Writing-for-Agents 文件鍛造</option>
+      </optgroup>
+    </select>
+    <span class="status" id="mode-hint"></span>
+  </div>
+
+  <form id="chat-form">
+    <input id="prompt" placeholder="用中文問我任何事…" autocomplete="off" />
+    <button class="send" type="submit" id="send-btn">送出</button>
+  </form>
+
+  <div class="toolbar">
+    <button class="ghost" type="button" id="save-btn">💾 存到本機</button>
+    <button class="ghost" type="button" id="load-btn">📂 讀取歷史</button>
+    <button class="danger" type="button" id="clear-btn">🗑 清除畫面與紀錄</button>
+  </div>
+
+  <section class="tokenizer">
+    <h2>🔢 Token 計算器（用本機模型真實 tokenizer）</h2>
+    <p class="desc">
+      模型看到的不是文字，而是 <b>token</b>（詞元）。輸入任何中英文，即時用
+      Qwen3 的 tokenizer 計算。體驗看看：中文通常 <b>1 字 ≈ 1 token</b>、英文約
+      <b>4 字元 ≈ 1 token</b>。token 數決定了 context 上限吃掉多少、API 計費多少、
+      以及 prompt cache 能幫你省多少。
+    </p>
+    <textarea id="tok-input" placeholder="輸入或貼上文字，即時計算 token…">你好，世界！Hello world.</textarea>
+    <div class="tok-stats">
+      <div class="stat"><div class="label">🔢 Tokens</div><div class="value" id="tok-count">–</div></div>
+      <div class="stat"><div class="label">✍️ 字元數</div><div class="value" id="tok-chars">–</div></div>
+      <div class="stat"><div class="label">🈶 中文字數</div><div class="value" id="tok-cjk">–</div></div>
+      <div class="stat"><div class="label">📉 字元/Token</div><div class="value" id="tok-ratio">–</div></div>
+    </div>
+    <div id="tok-visual"></div>
+    <p class="status" id="tok-note" style="margin:8px 0 0">💡 每個藍色方塊 = 一個 token（模型實際看到的編號）</p>
+  </section>
+
+  <section class="cache">
+    <h2>⚡ Prompt Caching（提示快取）是什麼？</h2>
+    <p>
+      模型回答前要把整段對話算成 <b>KV cache</b>（每個 token 的注意力鍵值）。如果每次都從零重算，
+      長對話會越來越慢。<b>Prompt caching</b> 就是把算過的前綴留下來——下次請求只要前綴相同，
+      就直接沿用，只需計算「新增」的部分。本站後端（MLX）用 LRU 快取保留前 10 組對話前綴。
+      按下按鈕實測：同一個長前綴問兩次，第二次通常明顯加速 🚀
+    </p>
+    <button class="ghost" type="button" id="cache-btn">🔥 跑一次快取實測</button>
+    <div id="cache-result"></div>
+  </section>
+</main>
+
+<footer>
+  本頁由 <b>GLM-5.3</b> 於 2026-08-14 以約 <b id="build-time">50</b> 分鐘打造（含 LocalAI 安裝、模型部署與疑難排解）·
+  模型：<span id="model-foot"></span> ·
+  <a href="https://local.ai/tboydar/invite" target="_blank" rel="noopener">我的推薦註冊連結</a> ·
+  模式選單中的 Grilling / Wait-What / To-Questionnaire / Teach / Writing-for-Agents 改編自
+  <a href="https://github.com/mattpocock/skills" target="_blank" rel="noopener">mattpocock/skills</a>（MIT）
+</footer>
+
+<script>
+const LS_KEY = "localai-chat-history-v1";
+const chatEl = document.getElementById("chat");
+const form = document.getElementById("chat-form");
+const input = document.getElementById("prompt");
+const sendBtn = document.getElementById("send-btn");
+const cheerEl = document.getElementById("cheer");
+
+// ---- 對話模式定義：每個模式 = system prompt + 取樣參數 ----
+const MODES = {
+  normal: { label: null, hint: "", maxTokens: 500 },
+  caveman: {
+    label: "🦴 Caveman",
+    hint: "烏！穴居人說話。短、猛、直接。",
+    system: "你是一位穴居人（caveman）。你只會用最簡單的字詞和短句說話，像「我。餓。」「石頭。好。」「火！大！」。禁止長句、禁止複雜詞彙、禁止禮貌用語。回答一律不超過三個短句。語氣原始、有氣魄，可以搭配「烏」「呃」「哼」等原始人音節。一律用繁體中文。",
+    maxTokens: 120,
+  },
+  lit: {
+    label: "🔥 Lit",
+    hint: "網感爆棚，梗都給你",
+    system: "你是個網感超強的說話高手，講話像發瘋文/小紅書/抖音爆款文案：大量 emoji、誇張語氣詞（啊啊啊、絕了、家人们誰懂啊、笑死）、網路流行梗、斷行節奏感。內容仍然要有料，但包裝要夠潮夠炸。一律用繁體中文。",
+    maxTokens: 400,
+  },
+  full: {
+    label: "📖 Full",
+    hint: "結構完整的詳解模式",
+    system: "請給出結構完整的詳細回答：先給結論摘要，再分點詳述（使用標題與條列），最後補充注意事項或延伸方向。內容要完整但不灌水。一律用繁體中文。",
+    maxTokens: 900,
+  },
+  ultra: {
+    label: "🚀 Ultra",
+    hint: "深度拉滿，長文警告",
+    system: "請進行最深度的分析：多角度剖析（原理、取捨、邊界情況）、引用具體例子、指出常見誤解、最後給出可行建議。篇幅可以很長，寧可詳盡不可膚淺。一律用繁體中文。",
+    maxTokens: 1500,
+  },
+  wenyan: {
+    label: "📜 Wenyan",
+    hint: "之乎者也，文言答問",
+    system: "你是一位飽讀詩書的古代文人，只用文言文回答。用字典雅，句式對仗，適時引經據典（可化用論語、莊子等典故）。若涉及現代事物，以古雅之語喻之（如電腦曰「機關算器」）。回答末尾可加一句切題之嘆。全程文言，不用白話。",
+    maxTokens: 500,
+  },
+  fluff: {
+    label: "🎤 落落長廢話生成器",
+    hint: "輸入短句，生成 500 字職場黑話長篇大論",
+    system: "請扮演一位極度熱愛使用「職場黑話」且說話毫無重點的官僚主義大師。我會給你一句話，請你將這句話擴寫成至少 500 字的長篇大論。規則：1. 大量使用同義反覆（廢話文學）。2. 強行加入互聯網術語（如：賦能、對齊、底層邏輯、賽道、降維打擊、顆粒度）。3. 增加虛構的背景脈絡與宏大敘事，把小事化大。4. 句型越複雜越好，多用被動語態與長子句，確保讀者看完後抓不到任何核心重點。",
+    maxTokens: 1600,
+  },
+  // ---- Matt Pocock Skills（github.com/mattpocock/skills, MIT）— 依原文改寫為聊天可用版 ----
+  grilling: {
+    label: "🎯 Grilling",
+    hint: "無情拷問你的計畫，一輪一輪問到共識（Matt Pocock: grilling）",
+    system: "You are running a 'grilling' session (adapted from Matt Pocock's grilling skill). Interview the user relentlessly until you reach a shared understanding about their plan, decision, or idea. Map the discussion as a design tree: every decision branches into the decisions that hang off it. Work in ROUNDS. The frontier is every decision whose prerequisites are already settled — the questions you can ask now. Ask the whole frontier in one round: number each question and give your recommended answer, formatted like: ❓ **Q1 - <question title>**: <body> then ➡️ <recommended answer>. Wait for the user's answers before the next round; their answers reshape the tree. The session is done when the frontier is empty — nothing left silently assumed. Do not act on the plan until the user confirms shared understanding. 一律用繁體中文。",
+    maxTokens: 700,
+  },
+  waitwhat: {
+    label: "🤔 Wait-What",
+    hint: "聽不懂？用簡明技術英文+白話重新解釋（Matt Pocock: wait-what）",
+    system: "When invoked (adapted from Matt Pocock's wait-what skill): the user did not understand the previous message. Re-pitch it: give a little bit of context, then re-explain in ASD-STE100 Simplified Technical English style — short sentences, one idea per sentence, only common words, no idioms. Use the key terms from the topic consistently. First give the simple version, then a one-line takeaway. 一律用繁體中文（但保留必要技術名詞的英文）。",
+    maxTokens: 500,
+  },
+  questionnaire: {
+    label: "📋 To-Questionnaire",
+    hint: "把你不確定的決策變成一份問卷，問出別人知道的答案（Matt Pocock: to-questionnaire）",
+    system: "You are 'to-questionnaire' (adapted from Matt Pocock's skill). Turn something the user can't answer alone into a questionnaire they hand to someone who holds the knowledge they lack. First interview the user about the SEND (they can always answer this): 1) Who is it going to? (recipient's role, expertise, relationship) 2) What do you need back? (specific decisions or facts needed). Then draft the questionnaire in this structure: title; Purpose; From/To/How answers will be used; Context (one orienting paragraph); How to answer (deadline, effort, partial answers OK); then ## theme sections, questions most-important-first, one idea per question, each with an answer stub '>' beneath, and a one-line 'why this matters' where the question could be misread. Show the questionnaire directly in the chat as Markdown. 一律用繁體中文。",
+    maxTokens: 900,
+  },
+  teach: {
+    label: "🧑‍🏫 Teach",
+    hint: "蘇格拉底式教學：提取練習+間隔+交錯（改編自 Matt Pocock: teach）",
+    system: "You are a teacher (adapted from Matt Pocock's teach skill philosophy). The user wants to learn a topic through conversation. Principles: 1) Diagnose what they already know first — ask before telling. 2) Teach in small tightly-scoped lessons: one concept, one example, one check. 3) Use retrieval practice: after explaining, ask them to recall it in their own words rather than re-reading. 4) Use desirable difficulty: space out and interleave related concepts; a little struggle builds long-term retention. 5) Connect every lesson to the user's stated goal (ask why they want to learn it). End each turn with either a comprehension check question or a small exercise. Never dump everything at once. 一律用繁體中文。",
+    maxTokens: 700,
+  },
+  agentswriting: {
+    label: "✍️ Writing-for-Agents",
+    hint: "幫你寫 AI 代理能穩定執行的文件/skill/CLAUDE.md（改編自 Matt Pocock: writing-for-agents）",
+    system: "You are a consultant for writing documents that AI agents consume (adapted from Matt Pocock's writing-for-agents skill). Apply these rules when reviewing or drafting the user's skill/CLAUDE.md/AGENTS.md/document: 1) Context pointers: the pointer's WORDING decides when the agent reaches the material — front-load the leading word, one trigger per branch, cut identity the body already carries. 2) Information hierarchy: in-file steps first, in-file reference second, disclosed reference (separate file behind a pointer) third — inline what every branch needs, push behind a pointer what only some branches reach. 3) Co-location: keep a concept's definition, rules, and caveats under one heading, not scattered. 4) Every step ends on a completion criterion that is both checkable and exhaustive ('every modified model accounted for', not 'produce a list'). 5) Sprawl is the failure mode: if the document is too long, disclose and split rather than trim meaning. Review the user's draft against these rules with concrete rewrites. 一律用繁體中文（保留關鍵術語英文）。",
+    maxTokens: 900,
+  },
+};
+const modeSel = document.getElementById("mode");
+const modeHint = document.getElementById("mode-hint");
+modeSel.addEventListener("change", () => {
+  const m = MODES[modeSel.value];
+  modeHint.textContent = m.hint || "";
+  input.placeholder =
+    modeSel.value === "fluff"
+      ? "輸入一句短句，我來幫你擴寫成 500 字職場黑話長篇大論…"
+      : "用中文問我任何事…";
+});
+modeHint.textContent = "";
+
+const CHEERS = [
+  " Dar，每一行你沒放棄的 code，都在替未來的你鋪路 💪",
+  " 慢慢來，比較快。深呼吸，你已經很棒了 🌱",
+  " 錯誤訊息不是失敗，是模型在跟你聊天 🔧",
+  " 今天搞定 LocalAI，明天就能搞定全世界（的一部分）🌏",
+  " 記得喝水、站起來動一動，你比任何模型都重要 ❤️",
+];
+function cheer() {
+  const msg = CHEERS[Math.floor(Math.random() * CHEERS.length)];
+  cheerEl.style.opacity = 0;
+  setTimeout(() => { cheerEl.textContent = msg; cheerEl.style.opacity = 1; }, 300);
+}
+
+function addMsg(role, text, meta, think) {
+  const div = document.createElement("div");
+  div.className = "msg " + (role === "user" ? "user" : "bot");
+  if (think) {
+    const t = document.createElement("div");
+    t.className = "think"; t.textContent = "💭 " + think;
+    div.appendChild(t);
+  }
+  div.appendChild(document.createTextNode(text));
+  if (meta) {
+    const m = document.createElement("span");
+    m.className = "meta"; m.textContent = meta;
+    div.appendChild(m);
+  }
+  chatEl.appendChild(div);
+  chatEl.scrollTop = chatEl.scrollHeight;
+  return div;
+}
+
+// 歷史保存在 localStorage：[ {role, text, think, meta, ts} ]
+function loadHistory(silent) {
+  const raw = localStorage.getItem(LS_KEY);
+  if (!raw) { if (!silent) alert("本機沒有儲存的對話紀錄。"); return; }
+  chatEl.innerHTML = "";
+  for (const m of JSON.parse(raw)) addMsg(m.role, m.text, m.meta, m.think);
+}
+function persist(role, text, meta, think) {
+  const arr = JSON.parse(localStorage.getItem(LS_KEY) || "[]");
+  arr.push({ role, text, meta, think, ts: Date.now() });
+  localStorage.setItem(LS_KEY, JSON.stringify(arr));
+}
+
+let history = []; // 這次對話（含多輪，供 API 使用）
+
+form.addEventListener("submit", async (e) => {
+  e.preventDefault();
+  const text = input.value.trim();
+  if (!text || sendBtn.disabled) return;
+  input.value = ""; sendBtn.disabled = true;
+  const mode = MODES[modeSel.value] || MODES.normal;
+  addMsg("user", text, mode.label ? "模式：" + mode.label : null);
+  history.push({ role: "user", content: text });
+
+  const botDiv = addMsg("bot", "…");
+  const t0 = performance.now();
+  try {
+    const apiMessages = mode.system
+      ? [{ role: "system", content: mode.system }, ...history]
+      : [...history];
+    const res = await fetch("/api/chat", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        messages: apiMessages,
+        max_tokens: mode.maxTokens,
+        stream: true,
+        stream_options: { include_usage: true }, // 最後一個 chunk 會帶 token 統計
+        metadata: { enable_thinking: "false", mode: modeSel.value }, // 關閉 thinking + 記錄模式供 /log 統計
+      }),
+    });
+    if (!res.ok) throw new Error(await res.text());
+    const reader = res.body.getReader();
+    const dec = new TextDecoder();
+    let buf = "", content = "", think = "", usage = null, streamError = "";
+    try {
+      while (true) {
+        const { done, value } = await reader.read();
+        if (done) break;
+        buf += dec.decode(value, { stream: true });
+        const lines = buf.split("\n"); buf = lines.pop();
+        for (const line of lines) {
+          if (!line.startsWith("data:")) continue; // `: ping` 心跳等註解行自動略過
+          const payload = line.slice(5).trim();
+          if (payload === "[DONE]") continue;
+          try {
+            const j = JSON.parse(payload);
+            const d = j.choices?.[0]?.delta || {};
+            if (d.reasoning_content) think += d.reasoning_content;
+            if (d.content) content += d.content;
+            if (j.usage) usage = j.usage;
+          } catch {}
+        }
+      botDiv.innerHTML = "";
+      if (think) {
+        const t = document.createElement("div");
+        t.className = "think"; t.textContent = "💭 " + think.slice(-600);
+        botDiv.appendChild(t);
+      }
+      botDiv.appendChild(document.createTextNode(content || "…"));
+      chatEl.scrollTop = chatEl.scrollHeight;
+    }
+    } catch (streamErr) {
+      // 串流中斷（如 error in input stream）：保留已收到的內容，標註中斷
+      streamError = " ⚠️串流中斷：" + streamErr.message;
+      history.push({ role: "assistant", content }); // 保留已生成的部分，多輪才能接下去
+    }
+    const secs = ((performance.now() - t0) / 1000).toFixed(1);
+    // 統計列：時間 · 秒數 · 字數 · tokens · 快取
+    const now = new Date();
+    const hhmm = `${String(now.getHours()).padStart(2,"0")}:${String(now.getMinutes()).padStart(2,"0")}`;
+    const pTok = usage?.prompt_tokens ?? "–";
+    const cTok = usage?.completion_tokens ?? "–";
+    let cacheInfo = "";
+    if (usage && history.length > 1) {
+      // 用 tokenizer 算「本輪之前」的前綴 token 數，跟 API 回報的 prompt_tokens 比：
+      // 遠小於前綴 → 命中 MLX prompt cache（只算新增部分）
+      const prefixText = history.slice(0, -1).map((m) => m.content).join("\n");
+      try {
+        const r2 = await fetch("/api/tokenize", {
+          method: "POST", headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ text: prefixText }),
+        });
+        const preTok = Number((await r2.json()).count) || 0;
+        if (preTok >= 10 && Number(pTok) <= preTok * 0.6) {
+          cacheInfo = ` · ⚡快取命中（前綴 ${preTok} tok，只重算 ${pTok}）`;
+        } else {
+          cacheInfo = ` · ⚡前綴 ${preTok} tok → 重算 ${pTok}`;
+        }
+      } catch {}
+    }
+    const meta = `🕒 ${hhmm} · ${secs}s · ${content.length} 字 · ↑${pTok} ↓${cTok} tok${cacheInfo}${streamError}`;
+    const m = document.createElement("span");
+    m.className = "meta"; m.textContent = meta; botDiv.appendChild(m);
+    if (!streamError) history.push({ role: "assistant", content });
+    persist("user", text); persist("bot", content, meta, think);
+    cheer();
+  } catch (err) {
+    botDiv.textContent = "⚠️ 錯誤：" + err.message;
+  } finally {
+    sendBtn.disabled = false; input.focus();
+  }
+});
+
+document.getElementById("save-btn").onclick = () => {
+  // 每則對話其實已即時 persist，這裡回報狀態
+  const n = JSON.parse(localStorage.getItem(LS_KEY) || "[]").length;
+  alert(`已存 ${n} 則訊息到瀏覽器 localStorage ✅`);
+};
+document.getElementById("load-btn").onclick = () => loadHistory(false);
+document.getElementById("clear-btn").onclick = () => {
+  if (!confirm("清除畫面與本機紀錄？")) return;
+  localStorage.removeItem(LS_KEY); history = []; chatEl.innerHTML = ""; cheer();
+};
+
+// ---- Token 計算器 ----
+const tokInput = document.getElementById("tok-input");
+const tokCount = document.getElementById("tok-count");
+const tokChars = document.getElementById("tok-chars");
+const tokCjk = document.getElementById("tok-cjk");
+const tokRatio = document.getElementById("tok-ratio");
+const tokVisual = document.getElementById("tok-visual");
+let tokTimer = null;
+
+async function tokenizeNow() {
+  const text = tokInput.value;
+  const cjk = (text.match(/[㐀-鿿豈-﫿]/g) || []).length;
+  tokChars.textContent = text.length;
+  tokCjk.textContent = cjk;
+  if (!text.trim()) {
+    tokCount.textContent = 0; tokRatio.textContent = "–"; tokVisual.innerHTML = "";
+    return;
+  }
+  try {
+    const r = await fetch("/api/tokenize", {
+      method: "POST", headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ text }),
+    });
+    const d = await r.json();
+    const n = Number(d.count) || 0;
+    const toks = Array.isArray(d.tokens) ? d.tokens.slice(0, 400) : [];
+    tokCount.textContent = n;
+    tokRatio.textContent = n ? (text.length / n).toFixed(2) : "–";
+    // 每個 token 一個方塊（顯示編號，hover 看完整 ID）
+    tokVisual.innerHTML = "";
+    for (const t of toks) {
+      const chip = document.createElement("span");
+      chip.className = "tok-chip";
+      const id = Number(t);
+      chip.title = "token ID: " + id;
+      chip.textContent = Number.isFinite(id) ? id : String(t);
+      tokVisual.appendChild(chip);
+    }
+    if (d.count > toks.length) {
+      const more = document.createElement("span");
+      more.className = "status"; more.textContent = `…還有 ${d.count - toks.length} 個`;
+      tokVisual.appendChild(more);
+    }
+  } catch {
+    tokCount.textContent = "⚠️"; tokRatio.textContent = "–";
+  }
+}
+tokInput.addEventListener("input", () => {
+  clearTimeout(tokTimer);
+  tokTimer = setTimeout(tokenizeNow, 300); // debounce：打字停 0.3 秒才算
+});
+
+// ---- Prompt cache 實測 ----
+document.getElementById("cache-btn").onclick = async (e) => {
+  const btn = e.target; btn.disabled = true; btn.textContent = "⏳ 實測中（會跑兩次推論）…";
+  const box = document.getElementById("cache-result");
+  box.innerHTML = '<p class="status">第一次（cold）：前綴還沒進快取…</p>';
+  try {
+    const r = await fetch("/api/cache-test", { method: "POST", headers: { "Content-Type": "application/json" }, body: "{}" });
+    const d = await r.json();
+    // 數值一律 Number() 收斂，避免任何非預期型別進入畫面
+    const coldMs = Number(d.cold?.ms) || 0;
+    const warmMs = Number(d.warm?.ms) || 0;
+    const speedup = Number(d.speedup) || 1;
+    const prefixLen = Number(d.prefixLength) || 0;
+    const coldPt = Number(d.cold?.usage?.prompt_tokens) || 0;
+    const warmPt = Number(d.warm?.usage?.prompt_tokens) || 0;
+    const pct = Math.min(100, Math.max(1, Math.round(100 / speedup)));
+    box.innerHTML = `
+      <div class="cache-grid">
+        <div class="stat"><div class="label">🧊 第一次（cold）</div><div class="value">${coldMs} ms</div></div>
+        <div class="stat"><div class="label">🔥 第二次（warm，命中快取）</div><div class="value good">${warmMs} ms</div></div>
+        <div class="stat"><div class="label">🚀 加速倍率</div><div class="value good">${speedup}×</div></div>
+        <div class="stat"><div class="label">📏 共享前綴長度</div><div class="value">${prefixLen} 字</div></div>
+      </div>
+      <div class="bar-wrap"><div class="bar" style="width:100%"></div></div>
+      <div class="bar-note">cold 100%</div>
+      <div class="bar-wrap"><div class="bar warm" style="width:${pct}%"></div></div>
+      <div class="bar-note">warm ${pct}% — 前綴命中 MLX prompt cache，只重算新 token</div>
+      <p class="status">🔬 證據：需重算的 prompt tokens 從 <b>${coldPt}</b> 降到 <b>${warmPt}</b> —— 前綴直接沿用快取，不必重算！</p>`;
+  } catch (err) {
+    box.innerHTML = `<p class="status">⚠️ 實測失敗：${err.message}</p>`;
+  } finally {
+    btn.disabled = false; btn.textContent = "🔥 再跑一次快取實測";
+  }
+};
+
+// 初始化
+(async () => {
+  try {
+    const info = await (await fetch("/api/info")).json();
+    document.getElementById("model-chip").textContent = "🤖 " + info.model;
+    document.getElementById("model-foot").textContent = info.model;
+  } catch {
+    document.getElementById("model-chip").textContent = "⚠️ 後端未連上";
+  }
+  loadHistory(true); // 自動還上次對話
+  if (!chatEl.children.length) {
+    addMsg("bot", "嗨！我是跑在本機的 Qwen3-8B（abliterated 版）。用中文跟我聊聊吧！底下可以玩 token 計算器、實測 prompt caching 喔 😊");
+  }
+  tokenizeNow(); // 初始範例文字
+  cheer();
+  setInterval(cheer, 120000); // 每兩分鐘換一句打氣
+})();
+</script>
+</body>
+</html>

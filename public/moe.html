@@ -1,0 +1,141 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>MoA vs MoE 比較</title>
+<style>
+  :root {
+    --bg: #0f1115; --panel: #171a21; --card: #1e222b; --line: #2a2f3a;
+    --text: #e8eaf0; --dim: #9aa3b2; --accent: #7c9cff; --accent2: #4ade80; --warn: #fbbf24;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--text); line-height: 1.7;
+    font-family: "PingFang TC", "Noto Sans TC", "Microsoft JhengHei", system-ui, sans-serif; }
+  .wrap { max-width: 900px; margin: 0 auto; padding: 24px 16px 60px; }
+  header nav { display: flex; gap: 10px; flex-wrap: wrap; margin-bottom: 20px; }
+  nav a { color: var(--accent); text-decoration: none; border: 1px solid var(--line);
+    background: var(--card); padding: 6px 14px; border-radius: 999px; font-size: .88rem; }
+  nav a:hover { border-color: var(--accent); }
+  nav a[aria-current] { background: rgba(124,156,255,.15); border-color: var(--accent); }
+  h1 { font-size: 1.6rem; } h2 { color: var(--accent); font-size: 1.15rem; margin-top: 2em; }
+  .card { background: var(--panel); border: 1px solid var(--line); border-radius: 12px; padding: 16px 20px; margin: 14px 0; }
+  .dim { color: var(--dim); } .good { color: var(--accent2); } .warn { color: var(--warn); }
+  table { border-collapse: collapse; width: 100%; font-size: .88rem; }
+  th, td { border: 1px solid var(--line); padding: 8px 10px; text-align: left; vertical-align: top; }
+  th { background: var(--card); }
+  td.moA { border-left: 3px solid var(--accent); }
+  td.moE { border-left: 3px solid var(--accent2); }
+  .diagram { display: flex; gap: 14px; flex-wrap: wrap; align-items: stretch; justify-content: center; }
+  .col { flex: 1; min-width: 260px; background: var(--card); border: 1px solid var(--line); border-radius: 12px; padding: 14px; }
+  .col h3 { margin: 0 0 8px; text-align: center; }
+  .box { border: 1.5px solid var(--line); border-radius: 8px; padding: 6px 10px; margin: 6px 0; text-align: center; font-size: .85rem; }
+  .arrow { text-align: center; color: var(--dim); }
+  .expert { display: flex; gap: 6px; justify-content: center; flex-wrap: wrap; }
+  .expert span { border: 1px dashed var(--accent2); border-radius: 6px; padding: 2px 8px; font-size: .8rem; }
+  .cols { display: flex; gap: 12px; flex-wrap: wrap; }
+  .cols > div { flex: 1; min-width: 240px; }
+  footer { color: var(--dim); font-size: .78rem; border-top: 1px solid var(--line); margin-top: 40px; padding-top: 14px; }
+  footer a { color: var(--accent); }
+</style>
+</head>
+<body>
+<div class="wrap">
+<header>
+  <nav>
+    <a href="/">🏠 聊天實驗室</a>
+    <a href="/moa">🎯 MoA 說明</a>
+    <a href="/moe" aria-current="page">🧩 MoA vs MoE</a>
+  </nav>
+  <h1>🧩 MoA vs MoE：名字像，層級完全不同</h1>
+  <p class="dim">兩者都是「混合」（Mixture），但混的東西不一樣：
+    <b class="warn">MoE 混的是「一個模型內部的專家權重」</b>，
+    <b>MoA 混的是「多個完整的模型」</b>。一個在權重層，一個在系統層。</p>
+</header>
+
+<h2>🖼️ 一圖看懂</h2>
+<div class="card">
+  <div class="diagram">
+    <div class="col">
+      <h3 class="good">MoE — Mixture-of-Experts</h3>
+      <div class="dim" style="text-align:center;font-size:.85rem">一個模型，內部路由</div>
+      <div class="box">📝 輸入 token</div>
+      <div class="arrow">↓</div>
+      <div class="box" style="border-color:var(--warn)">🚦 路由器（每個 token 選專家）</div>
+      <div class="arrow">↓</div>
+      <div class="expert">
+        <span>專家 1</span><span>專家 2</span><span>專家 3</span><span>…</span><span>專家 N</span>
+      </div>
+      <div class="dim" style="text-align:center;font-size:.85rem">每次只啟動少數幾個（稀疏激活）</div>
+      <div class="arrow">↓</div>
+      <div class="box">✅ 輸出（單次前向傳播）</div>
+    </div>
+    <div class="col">
+      <h3>MoA — Mixture-of-Agents</h3>
+      <div class="dim" style="text-align:center;font-size:.85rem">多個完整模型，系統編排</div>
+      <div class="box">📝 使用者訊息</div>
+      <div class="arrow">↓（同時）</div>
+      <div class="cols">
+        <div>
+          <div class="box">🧠 模型 A（顧問）</div>
+          <div class="box">🧠 模型 B（顧問）</div>
+        </div>
+      </div>
+      <div class="arrow">↓ 意見彙整</div>
+      <div class="box" style="border-color:var(--accent)">⚖️ 聚合器模型（主筆）</div>
+      <div class="arrow">↓</div>
+      <div class="box">✅ 最終輸出（多次推論）</div>
+    </div>
+  </div>
+</div>
+
+<h2>📊 逐項比較</h2>
+<div class="card">
+<table>
+  <tr><th style="width:18%">面向</th><th>🟢 MoE 混合專家</th><th>🔵 MoA 混合代理</th></tr>
+  <tr><td><b>層級</b></td><td class="moE"><b>模型內部架構</b>（權重層）</td><td class="moA"><b>系統編排</b>（應用層）</td></tr>
+  <tr><td><b>混合的單位</b></td><td class="moE">一個模型內的多組「專家」前饋層權重</td><td class="moA">多個<b>完整的獨立模型</b>（可跨廠商）</td></tr>
+  <tr><td><b>誰做選擇</b></td><td class="moE">模型內部的<b>路由器</b>，每個 token 動態選專家</td><td class="moA">你（設定檔）決定顧問與聚合器；顧問全部跑</td></tr>
+  <tr><td><b>推論次數</b></td><td class="moE"><b>1 次</b>前向傳播（只跑選中的專家）</td><td class="moA"><b>N+1 次</b>（N 個顧問 + 1 個聚合器）</td></tr>
+  <tr><td><b>速度/成本</b></td><td class="moE">省算力：大總參數、小激活量（如 30B 總參數只啟動 3B）</td><td class="moA">更貴更慢：多個模型各跑一遍</td></tr>
+  <tr><td><b>效果來源</b></td><td class="moE">分工：不同專家擅長不同模式</td><td class="moA">多觀點：聚合「第二意見」提升困難任務品質（HermesBench：0.82 &gt; 任一單模型的 0.74~0.76）</td></tr>
+  <tr><td><b>Prompt 快取</b></td><td class="moE">與一般模型無異</td><td class="moA">設計上保證主對話快取不中斷（顧問意見附加在最新回合尾端）</td></tr>
+  <tr><td><b>實際例子</b></td><td class="moE">本站模型庫的 <code>a3b</code> 系列：30B 總參數只啟動 3B（如 <code>qwen3-30b-a3b</code>、<code>nemotron-3.5-lightning-30b-a3b</code>）——跑在本機一顆 GPU 就行</td><td class="moA">Hermes Agent 的 MoA 預設（例：Claude Opus 聚合 GPT-5.5）——需要多個 API 供應商</td></tr>
+  <tr><td><b>可以疊加嗎</b></td><td class="moE">模型天生如此，無須設定</td><td class="moA">可以！用幾個 MoE 模型當顧問再聚合（但聚合器不能再是 MoA，禁止遞迴）</td></tr>
+</table>
+</div>
+
+<h2>🧠 記憶口訣</h2>
+<div class="card">
+  <div class="cols">
+    <div>
+      <h3 class="good" style="margin-top:0">MoE = 一位博士的腦內分工</h3>
+      <p>一位專家（模型）腦內有許多小科室（專家權重），每想一個字就由腦內路由挑科室處理。<b>對外仍是「一個人」。</b></p>
+    </div>
+    <div>
+      <h3 style="margin-top:0">MoA = 顧問團＋主筆</h3>
+      <p>先讓幾位外部顧問（其他模型）各自給意見，再由主筆（aggregator）匯總執筆。<b>對外是「一個團隊」。</b></p>
+    </div>
+  </div>
+</div>
+
+<h2>🎯 什麼時候用哪個？</h2>
+<div class="card">
+  <table>
+    <tr><th>情境</th><th>選擇</th><th>理由</th></tr>
+    <tr><td>本機/單卡跑大模型，要快又要強</td><td class="good">MoE</td><td>30B 品質、3B 速度；本站 128GB Mac 跑 <code>a3b</code> 系列正是如此</td></tr>
+    <tr><td>困難任務要最高品質，預算充足</td><td>MoA</td><td>多模型意見聚合，基準分數超越任一單模型</td></tr>
+    <tr><td>延遲敏感（即時對話）</td><td class="good">MoE</td><td>單次前向傳播；MoA 至少多一輪顧問呼叫</td></tr>
+    <tr><td>想要跨廠商交叉觀點</td><td>MoA</td><td>顧問可來自不同供應商，MoE 的專家出廠就固定</td></tr>
+    <tr><td>兩者都要</td><td>MoA + MoE</td><td>顧問與聚合器都選 MoE 模型，速度快又有多觀點</td></tr>
+  </table>
+</div>
+
+<footer>
+  MoA 內容依據 <a href="https://hermes-agent.nousresearch.com/docs/user-guide/features/mixture-of-agents">Hermes Agent 官方文件</a>；
+  MoE 說明搭配本站模型庫的 a3b（A-Active-3B）系列模型 ·
+  本頁由 GLM-5.3 整理（2026-08-14）· <a href="/moa">← 回 MoA 詳細說明</a>
+</footer>
+</div>
+</body>
+</html>

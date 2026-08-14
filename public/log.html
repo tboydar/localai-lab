@@ -1,0 +1,139 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>🩺 服務日誌與狀態</title>
+<style>
+  :root {
+    --bg: #0f1115; --panel: #171a21; --card: #1e222b; --line: #2a2f3a;
+    --text: #e8eaf0; --dim: #9aa3b2; --accent: #7c9cff; --accent2: #4ade80; --warn: #fbbf24; --err: #f87171;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--text); line-height: 1.65;
+    font-family: "PingFang TC", "Noto Sans TC", "Microsoft JhengHei", system-ui, sans-serif; }
+  .wrap { max-width: 900px; margin: 0 auto; padding: 24px 16px 60px; }
+  header nav { display: flex; gap: 10px; flex-wrap: wrap; margin-bottom: 20px; }
+  nav a { color: var(--accent); text-decoration: none; border: 1px solid var(--line);
+    background: var(--card); padding: 6px 14px; border-radius: 999px; font-size: .88rem; }
+  nav a:hover { border-color: var(--accent); }
+  nav a[aria-current] { background: rgba(124,156,255,.15); border-color: var(--accent); }
+  h1 { font-size: 1.5rem; }
+  .card { background: var(--panel); border: 1px solid var(--line); border-radius: 12px; padding: 16px 20px; margin: 14px 0; }
+  .dim { color: var(--dim); }
+  .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); gap: 10px; }
+  .stat { background: var(--card); border: 1px solid var(--line); border-radius: 10px; padding: 12px; text-align: center; }
+  .stat .v { font-size: 1.3rem; font-weight: 700; font-family: ui-monospace, monospace; }
+  .stat .v.ok { color: var(--accent2); } .stat .v.bad { color: var(--err); }
+  .stat .l { font-size: .78rem; color: var(--dim); }
+  .toolbar { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; margin: 14px 0; }
+  button { padding: 8px 16px; border-radius: 8px; border: 1px solid var(--line);
+    background: var(--card); color: var(--text); cursor: pointer; font-family: inherit; }
+  button.active { border-color: var(--accent); color: var(--accent); }
+  #entries { font-family: ui-monospace, monospace; font-size: .78rem; }
+  .row { display: flex; gap: 8px; padding: 6px 8px; border-bottom: 1px solid var(--line); flex-wrap: wrap; }
+  .row .t { color: var(--dim); flex: none; }
+  .lv { flex: none; font-weight: 700; width: 52px; }
+  .lv.info { color: var(--accent); } .lv.warn { color: var(--warn); } .lv.error { color: var(--err); }
+  .row .ev { color: var(--text); flex: none; }
+  .row .dt { color: var(--dim); word-break: break-all; }
+  footer { color: var(--dim); font-size: .78rem; border-top: 1px solid var(--line); margin-top: 40px; padding-top: 14px; }
+</style>
+</head>
+<body>
+<div class="wrap">
+<header>
+  <nav>
+    <a href="/">🏠 聊天實驗室</a>
+    <a href="/moa">🎯 MoA 說明</a>
+    <a href="/moe">🧩 MoA vs MoE</a>
+    <a href="/benben-save-tokens">🍭 ELI5 省 Token</a>
+    <a href="/log" aria-current="page">🩺 日誌</a>
+  </nav>
+  <h1>🩺 服務日誌與狀態</h1>
+  <p class="dim">串流中斷（error in input stream）、上游錯誤、快取實測…這裡都看得到。已開啟 SSE 心跳保活（每 15 秒 `: ping`），防止 Cloudflare 砍閒置串流。</p>
+</header>
+
+<div class="card">
+  <div class="grid" id="health">載入中…</div>
+</div>
+
+<div class="toolbar">
+  <b>事件日誌</b>
+  <button id="auto" class="active">自動更新：開</button>
+  <button id="clear-filter">顯示全部</button>
+  <button id="only-err">只看 warn/error</button>
+  <span class="dim" id="count"></span>
+</div>
+<div class="card" id="entries"></div>
+
+<footer>ring buffer 最多 300 筆（記憶體中，重啟即清）· GLM-5.3 · 2026-08-14</footer>
+</div>
+
+<script>
+let auto = true, filterErr = false;
+const healthEl = document.getElementById("health");
+const entriesEl = document.getElementById("entries");
+const countEl = document.getElementById("count");
+
+function fmtUptime(s) {
+  if (s < 60) return s + "s";
+  if (s < 3600) return Math.floor(s/60) + "m" + (s%60) + "s";
+  return Math.floor(s/3600) + "h" + Math.floor((s%3600)/60) + "m";
+}
+async function refresh() {
+  try {
+    const d = await (await fetch("/api/logs")).json();
+    const laOk = d.localai === "ok";
+    healthEl.innerHTML = "";
+    const stats = [
+      { l: "🧠 LocalAI 後端", v: laOk ? "✅ ok" : "❌ " + d.localai, cls: laOk ? "ok" : "bad" },
+      { l: "⏱️ 後端回應", v: d.localaiLagMs + " ms", cls: d.localaiLagMs < 1000 ? "ok" : "bad" },
+      { l: "💬 對話完成數", v: String(d.stats.chatRequests), cls: "" },
+      { l: "⚡ 平均延遲", v: d.stats.avgMs >= 10000 ? (d.stats.avgMs/1000).toFixed(1)+"s" : d.stats.avgMs+"ms", cls: "" },
+      { l: "🐌 最慢一則", v: d.stats.maxMs >= 10000 ? (d.stats.maxMs/1000).toFixed(1)+"s" : d.stats.maxMs+"ms", cls: d.stats.maxMs > 20000 ? "bad" : "" },
+      { l: "🧮 輸入 tokens 累計", v: d.stats.promptTokensTotal >= 10000 ? (d.stats.promptTokensTotal/1000).toFixed(1)+"k" : String(d.stats.promptTokensTotal), cls: "" },
+      { l: "🔗 串流中斷/取消", v: d.stats.aborted + " / " + d.stats.cancelled, cls: (d.stats.aborted+d.stats.cancelled) > 0 ? "bad" : "ok" },
+      { l: "🚨 錯誤數", v: String(d.stats.errors), cls: d.stats.errors > 0 ? "bad" : "ok" },
+      { l: "⏱️ 服務運行", v: fmtUptime(d.uptimeSec), cls: "" },
+    ];
+    for (const s of stats) {
+      const div = document.createElement("div");
+      div.className = "stat";
+      // 數值一律建 DOM，不碰 innerHTML
+      const v = document.createElement("div"); v.className = "v " + s.cls; v.textContent = s.v;
+      const l = document.createElement("div"); l.className = "l"; l.textContent = s.l;
+      div.append(l, v); healthEl.appendChild(div);
+    }
+    const shown = filterErr ? d.entries.filter(e => e.level !== "info") : d.entries;
+    entriesEl.innerHTML = "";
+    if (!shown.length) {
+      const p = document.createElement("div"); p.className = "dim";
+      p.textContent = filterErr ? "近期沒有警告或錯誤 ✅" : "沒有事件";
+      entriesEl.appendChild(p);
+    }
+    for (const e of shown.slice(0, 150)) {
+      const row = document.createElement("div"); row.className = "row";
+      const t = document.createElement("span"); t.className = "t";
+      t.textContent = new Date(e.t).toLocaleTimeString("zh-TW", { hour12: false });
+      const lv = document.createElement("span"); lv.className = "lv " + e.level; lv.textContent = e.level.toUpperCase();
+      const ev = document.createElement("span"); ev.className = "ev"; ev.textContent = e.event;
+      const dt = document.createElement("span"); dt.className = "dt"; dt.textContent = e.detail || "";
+      row.append(t, lv, ev, dt); entriesEl.appendChild(row);
+    }
+    countEl.textContent = `（共 ${d.entries.length} 筆，顯示 ${Math.min(shown.length,150)} 筆）`;
+  } catch (err) {
+    healthEl.textContent = "⚠️ 無法取得 /api/logs：" + err.message;
+  }
+}
+document.getElementById("auto").onclick = (e) => {
+  auto = !auto; e.target.textContent = "自動更新：" + (auto ? "開" : "關");
+  e.target.className = auto ? "active" : "";
+};
+document.getElementById("clear-filter").onclick = () => { filterErr = false; refresh(); };
+document.getElementById("only-err").onclick = () => { filterErr = true; refresh(); };
+refresh();
+setInterval(() => auto && refresh(), 3000);
+</script>
+</body>
+</html>

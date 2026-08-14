@@ -1,0 +1,159 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>MoA 混合代理 — 中文說明</title>
+<style>
+  :root {
+    --bg: #0f1115; --panel: #171a21; --card: #1e222b; --line: #2a2f3a;
+    --text: #e8eaf0; --dim: #9aa3b2; --accent: #7c9cff; --accent2: #4ade80; --warn: #fbbf24;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--text); line-height: 1.7;
+    font-family: "PingFang TC", "Noto Sans TC", "Microsoft JhengHei", system-ui, sans-serif; }
+  .wrap { max-width: 860px; margin: 0 auto; padding: 24px 16px 60px; }
+  header nav { display: flex; gap: 10px; flex-wrap: wrap; margin-bottom: 20px; }
+  nav a { color: var(--accent); text-decoration: none; border: 1px solid var(--line);
+    background: var(--card); padding: 6px 14px; border-radius: 999px; font-size: .88rem; }
+  nav a:hover { border-color: var(--accent); }
+  nav a[aria-current] { background: rgba(124,156,255,.15); border-color: var(--accent); }
+  h1 { font-size: 1.6rem; } h2 { color: var(--accent); font-size: 1.15rem; margin-top: 2em; }
+  .card { background: var(--panel); border: 1px solid var(--line); border-radius: 12px; padding: 16px 20px; margin: 14px 0; }
+  .dim { color: var(--dim); } .good { color: var(--accent2); } .warn { color: var(--warn); }
+  code, pre { font-family: ui-monospace, SFMono-Regular, monospace; }
+  code { background: var(--card); border: 1px solid var(--line); border-radius: 6px; padding: 1px 6px; font-size: .85em; }
+  pre { background: var(--card); border: 1px solid var(--line); border-radius: 10px; padding: 14px; overflow-x: auto; font-size: .82rem; }
+  table { border-collapse: collapse; width: 100%; font-size: .88rem; }
+  th, td { border: 1px solid var(--line); padding: 8px 10px; text-align: left; vertical-align: top; }
+  th { background: var(--card); color: var(--accent); }
+  .flow { display: flex; flex-direction: column; gap: 6px; }
+  .flow .step { display: flex; gap: 10px; align-items: flex-start; }
+  .flow .n { flex: none; width: 26px; height: 26px; border-radius: 50%; background: var(--accent);
+    color: #0b0d12; font-weight: 700; display: flex; align-items: center; justify-content: center; font-size: .85rem; margin-top: 3px; }
+  .diagram { display: flex; flex-wrap: wrap; gap: 12px; align-items: center; justify-content: center; padding: 10px; }
+  .box { border: 1.5px solid var(--accent); border-radius: 10px; padding: 10px 16px; text-align: center; background: var(--card); }
+  .box.small { border-color: var(--line); font-size: .85rem; padding: 8px 12px; }
+  .arrow { color: var(--dim); font-size: 1.3rem; }
+  .cols { display: flex; gap: 12px; flex-wrap: wrap; }
+  .cols > div { flex: 1; min-width: 220px; }
+  .stat-big { font-size: 1.6rem; font-weight: 700; font-family: ui-monospace, monospace; }
+  footer { color: var(--dim); font-size: .78rem; border-top: 1px solid var(--line); margin-top: 40px; padding-top: 14px; }
+  footer a { color: var(--accent); }
+</style>
+</head>
+<body>
+<div class="wrap">
+<header>
+  <nav>
+    <a href="/">🏠 聊天實驗室</a>
+    <a href="/moa" aria-current="page">🎯 MoA 說明</a>
+    <a href="/moe">🧩 MoA vs MoE</a>
+  </nav>
+  <h1>🎯 Mixture-of-Agents（MoA）混合代理</h1>
+  <p class="dim">中文整理自
+    <a href="https://hermes-agent.nousresearch.com/docs/user-guide/features/mixture-of-agents">Hermes Agent 官方文件</a>（Nous Research）。
+    MoA 是一種<b>系統層</b>的編排技巧：讓多個模型先當「顧問」，再由一個「聚合器」模型參考它們的意見寫出最終回答。</p>
+</header>
+
+<h2>🧠 一句話理解</h2>
+<div class="card">
+  <p style="margin:.2em 0">「先問幾位專家（參考模型），再讓一位主筆（aggregator）<b>參考所有意見</b>寫出最終答案。」</p>
+  <p class="dim" style="margin:.2em 0">在 Hermes Agent 中，MoA 是一個「虛擬模型提供商」：選了 MoA 預設後，aggregator 就是實際執行的模型，負責寫回應與發出工具呼叫。</p>
+</div>
+
+<h2>🏗️ 架構：兩種角色</h2>
+<div class="card">
+  <div class="diagram">
+    <div class="cols">
+      <div>
+        <div class="dim" style="text-align:center;margin-bottom:6px">顧問（先跑，只看文字）</div>
+        <div class="box small">🧠 參考模型 A<br /><span class="dim">例：GPT-5.5</span></div>
+        <div class="arrow" style="text-align:center">↘</div>
+      </div>
+      <div>
+        <div class="box small">🧠 參考模型 B<br /><span class="dim">例：DeepSeek-V4-Pro</span></div>
+        <div class="arrow" style="text-align:center">→</div>
+      </div>
+    </div>
+    <div class="box">⚖️ Aggregator 聚合器<br /><span class="dim">例：Claude Opus 4.8</span><br /><b>＝最終執行模型</b></div>
+    <div>
+      <div class="arrow" style="text-align:center">→</div>
+      <div class="box small good">✅ 最終回應＋工具呼叫</div>
+    </div>
+  </div>
+  <ul>
+    <li><b>Reference Models（參考模型／顧問）</b>：先執行，提供分析給 aggregator。它們<b>不拿到工具 schema</b>，只接收對話文字 —— 純粹出主意。</li>
+    <li><b>Aggregator（聚合器）</b>：主要執行模型。參考輸出會作為「私有上下文」附加給它，它再依正常流程產生回應與工具呼叫。</li>
+  </ul>
+</div>
+
+<h2>🔁 完整運作流程</h2>
+<div class="card flow">
+  <div class="step"><div class="n">1</div><div>解析選定的 MoA 預設名稱</div></div>
+  <div class="step"><div class="n">2</div><div>執行參考模型（不含工具 schema，只看對話文字）</div></div>
+  <div class="step"><div class="n">3</div><div>參考輸出作為<b>私有上下文</b>附加給 aggregator</div></div>
+  <div class="step"><div class="n">4</div><div>呼叫 aggregator（帶完整的 Hermes 工具 schema）</div></div>
+  <div class="step"><div class="n">5</div><div>aggregator 的回應＝真正的模型回應</div></div>
+  <div class="step"><div class="n">6</div><div>若 aggregator 呼叫工具 → Hermes 正常執行</div></div>
+  <div class="step"><div class="n">7</div><div>下次模型迭代時，對更新後的對話<b>重複整個 MoA 流程</b></div></div>
+</div>
+
+<h2>⚙️ 重要參數</h2>
+<div class="card">
+<table>
+  <tr><th>參數</th><th>作用</th><th>建議</th></tr>
+  <tr><td><code>reference_max_tokens</code></td><td>顧問輸出上限。預設無限制，顧問可能長篇大論</td><td class="good">設 600 左右可大幅降延遲、品質影響極小（只限顧問，不限最終輸出）</td></tr>
+  <tr><td><code>fanout</code></td><td>顧問執行頻率：<code>user_turn</code>（預設，每個使用者回合一次，最省）／<code>per_iteration</code>（每次工具迭代都跑，最新但貴）／<code>every_n:3</code>（折衷）</td><td>一般用 <code>user_turn</code> 即可</td></tr>
+  <tr><td><code>privacy_filter</code></td><td>隱私過濾（預設關閉）：<code>display</code> 只過濾畫面／<code>full</code> 連注入 aggregator 的顧問文字也過濾。可遮蔽 email、電話、API key、JWT</td><td>處理敏感內容時開 <code>full</code></td></tr>
+  <tr><td><code>reasoning_effort</code></td><td>推理力度，顧問與 aggregator 可分開設：<code>none</code>～<code>ultra</code></td><td>顧問可設低一點省成本</td></tr>
+</table>
+</div>
+
+<h2>📊 實測效能（HermesBench）</h2>
+<div class="card">
+  <div class="cols">
+    <div class="box small">Claude Opus 4.8 單獨<br /><span class="stat-big">0.7607</span></div>
+    <div class="box small">GPT-5.5 單獨<br /><span class="stat-big">0.7412</span></div>
+    <div class="box" style="border-color:var(--accent2)">MoA：Opus 聚合 GPT-5.5<br /><span class="stat-big good">0.8202</span><br /><span class="dim">比最強組件高約 6 分</span></div>
+  </div>
+  <p class="dim">→ 聚合「第二觀點」確實能提升困難任務的品質，甚至超越兩個模型各自的表現。</p>
+</div>
+
+<h2>⚡ 與 Prompt 快取的關係（本站重點！）</h2>
+<div class="card">
+  <p>MoA 的設計保證<b class="good">主對話的 prompt 快取永不中斷</b>：</p>
+  <ul>
+    <li>切換 MoA 預設＝正常模型切換，不改動歷史上下文</li>
+    <li>參考模型拿到的是對話的「修剪、確定性視圖」，可以正常快取</li>
+    <li>顧問意見附加在<b>最新使用者回合的尾端</b>，不會讓快取前綴失效</li>
+  </ul>
+  <p class="dim">👉 這正是首頁 prompt cache 實測同一原理：共享前綴不重算，只算新增部分。</p>
+</div>
+
+<h2>⚠️ 限制</h2>
+<div class="card">
+  <ul>
+    <li>aggregator 不能是另一個 MoA 預設（<b>禁止遞迴</b>）</li>
+    <li>單一參考模型憑證失敗不會中止回合（有容錯）</li>
+    <li>MoA 會增加模型呼叫次數（多次顧問呼叫＋aggregator 呼叫）→ 更貴、延遲更高</li>
+  </ul>
+</div>
+
+<h2>🛠️ 快速指令</h2>
+<div class="card">
+<pre>/model default --provider moa     # 切換到 MoA 模型
+/moa 幫我設計並實作一個遷移計畫…      # 一次性：用 MoA 跑這則提示後自動切回
+
+hermes moa list                   # 列出預設
+hermes moa configure review       # 建立/更新命名預設
+hermes moa delete review</pre>
+</div>
+
+<footer>
+  資料來源：<a href="https://hermes-agent.nousresearch.com/docs/user-guide/features/mixture-of-agents">Hermes Agent — Mixture of Agents</a> ·
+  本頁由 GLM-5.3 整理（2026-08-14）· <a href="/moe">下一步：MoA vs MoE 比較 →</a>
+</footer>
+</div>
+</body>
+</html>

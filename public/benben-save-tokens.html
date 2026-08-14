@@ -1,0 +1,229 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>ELI5 省 Token 指南 — BenBen 簡報中文版</title>
+<style>
+  :root {
+    --bg: #0f1115; --panel: #171a21; --card: #1e222b; --line: #2a2f3a;
+    --text: #e8eaf0; --dim: #9aa3b2; --accent: #7c9cff; --accent2: #4ade80; --warn: #fbbf24; --pink: #f472b6;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--text); line-height: 1.75;
+    font-family: "PingFang TC", "Noto Sans TC", "Microsoft JhengHei", system-ui, sans-serif; }
+  .wrap { max-width: 860px; margin: 0 auto; padding: 24px 16px 60px; }
+  header nav { display: flex; gap: 10px; flex-wrap: wrap; margin-bottom: 20px; }
+  nav a { color: var(--accent); text-decoration: none; border: 1px solid var(--line);
+    background: var(--card); padding: 6px 14px; border-radius: 999px; font-size: .88rem; }
+  nav a:hover { border-color: var(--accent); }
+  nav a[aria-current] { background: rgba(124,156,255,.15); border-color: var(--accent); }
+  h1 { font-size: 1.55rem; } h2 { color: var(--accent); font-size: 1.15rem; margin-top: 2em; }
+  h2 .n { display:inline-flex; width: 28px; height: 28px; border-radius: 50%; background: var(--accent);
+    color: #0b0d12; font-weight: 700; align-items: center; justify-content: center; font-size: .9rem; margin-right: 8px; vertical-align: middle; }
+  .card { background: var(--panel); border: 1px solid var(--line); border-radius: 12px; padding: 16px 20px; margin: 14px 0; }
+  .dim { color: var(--dim); } .good { color: var(--accent2); } .warn { color: var(--warn); } .pink { color: var(--pink); }
+  code { font-family: ui-monospace, monospace; background: var(--card); border: 1px solid var(--line); border-radius: 6px; padding: 1px 6px; font-size: .85em; }
+  table { border-collapse: collapse; width: 100%; font-size: .88rem; }
+  th, td { border: 1px solid var(--line); padding: 8px 10px; text-align: left; vertical-align: top; }
+  th { background: var(--card); color: var(--accent); }
+  .eli5 { border-left: 4px solid var(--warn); background: rgba(251,191,36,.06); border-radius: 0 10px 10px 0; padding: 12px 16px; margin: 10px 0; }
+  .eli5::before { content: "🍭 給五歲小孩的解釋"; display: block; font-weight: 700; color: var(--warn); margin-bottom: 4px; font-size: .9rem; }
+  .compare { display: flex; gap: 12px; flex-wrap: wrap; align-items: stretch; }
+  .compare > div { flex: 1; min-width: 240px; border: 1px solid var(--line); border-radius: 10px; padding: 12px; background: var(--card); }
+  .compare .before { border-color: #ef444488; }
+  .compare .after { border-color: var(--accent2); }
+  .tok-badge { display: inline-block; font-family: ui-monospace, monospace; font-size: .8rem;
+    border-radius: 999px; padding: 2px 10px; margin-top: 6px; }
+  .tok-badge.big { background: rgba(239,68,68,.15); color: #f87171; }
+  .tok-badge.small { background: rgba(74,222,128,.15); color: var(--accent2); }
+  pre { background: var(--card); border: 1px solid var(--line); border-radius: 10px; padding: 12px 14px;
+    overflow-x: auto; font-size: .8rem; font-family: ui-monospace, monospace; white-space: pre-wrap; }
+  .stat-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 10px; }
+  .stat { background: var(--card); border: 1px solid var(--line); border-radius: 10px; padding: 12px; text-align: center; }
+  .stat .v { font-size: 1.5rem; font-weight: 700; font-family: ui-monospace, monospace; }
+  .stat .l { font-size: .78rem; color: var(--dim); }
+  .flow5 { display: grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); gap: 8px; }
+  .flow5 .f { background: var(--card); border: 1px solid var(--line); border-radius: 10px; padding: 10px; font-size: .85rem; text-align: center; }
+  .flow5 .f b { display: block; font-size: .95rem; }
+  .flow5 .f.max { border-color: var(--warn); background: rgba(251,191,36,.07); }
+  .cta { text-align: center; padding: 18px; border: 1.5px dashed var(--accent); border-radius: 12px; margin: 18px 0; }
+  .cta a { color: var(--accent2); font-weight: 700; font-size: 1.05rem; text-decoration: none; }
+  footer { color: var(--dim); font-size: .78rem; border-top: 1px solid var(--line); margin-top: 40px; padding-top: 14px; }
+  footer a { color: var(--accent); }
+  ul { padding-left: 1.3em; }
+</style>
+</head>
+<body>
+<div class="wrap">
+<header>
+  <nav>
+    <a href="/">🏠 聊天實驗室</a>
+    <a href="/moa">🎯 MoA 說明</a>
+    <a href="/moe">🧩 MoA vs MoE</a>
+    <a href="/benben-save-tokens" aria-current="page">🍭 ELI5 省 Token</a>
+  </nav>
+  <h1>🍭 AI Agent 如何省 Token？<span class="dim" style="font-size:1rem">— ELI5 都能懂版</span></h1>
+  <p class="dim">中文整理＋白話改寫自 BenBen 簡報
+    「<a href="http://dev.benben.me/slides/s/save-tokens" style="color:var(--accent)">BENBEN · TOKEN OPT（rtk × caveman 省 Token）</a>」，
+    主題：AI Agent 如何用<b>更少的 token</b> 做同樣的事。</p>
+</header>
+
+<h2><span class="n">0</span>Token 是什麼？（30 秒版）</h2>
+<div class="card">
+  <div class="eli5">
+    AI 模型不認識「字」，它只認識<b>積木</b>。你打的每句話都會被拆成一串小積木，
+    這些積木就叫 <b>token</b>。模型讀積木、吐積木。<b>積木越多 → 越貴、越慢。</b>
+  </div>
+  <p>👉 想親眼看看一句話變幾塊積木？到<a href="/" style="color:var(--accent2)">首頁的 Token 計算器</a>打打看（用本機模型真實拆給你看）。</p>
+</div>
+
+<h2><span class="n">1</span>為什麼要省 Token？省的不只錢</h2>
+<div class="card">
+  <div class="eli5">省 token 就像<b>搬家時少帶東西</b>：卡車費比較便宜（成本）、跑比較快（延遲）、
+  不會超載塞爆（上限）、也不會在箱子堆裡找不到重要的東西（專注）。</div>
+  <table>
+    <tr><th>簡報原文</th><th>白話意思</th></tr>
+    <tr><td>💰 成本：按 token 計價，省 token = 省錢</td><td>每塊積木都要付錢</td></tr>
+    <tr><td>🐢 延遲：token 多 → 生成慢、回合久</td><td>積木多 → 排隊久</td></tr>
+    <tr><td>📦 Context 上限：超過就截斷、遺忘或出錯</td><td>卡車裝不下就掉東西</td></tr>
+    <tr><td>🎯 Attention：雜訊多 → 回答失準、失焦</td><td>箱子太多 → 找不到重點</td></tr>
+  </table>
+</div>
+
+<h2><span class="n">2</span>Token 都流到哪去了？</h2>
+<div class="card">
+  <div class="eli5">跟 AI 聊天不只送「你打的那句話」。每次都像<b>重搬整個房間</b>：
+  说明书、工具型錄、上次對話、工具搬回來的箱子…全部再搬一遍。</div>
+  <div class="flow5">
+    <div class="f"><b>📜 System prompt</b>固定開銷 · 每輪重送</div>
+    <div class="f"><b>🧰 Tool 描述</b>每個工具的 schema/說明</div>
+    <div class="f max"><b>📦 Tool 結果</b>指令輸出、API 回應<b class="warn">← 通常最大宗！</b></div>
+    <div class="f"><b>📚 對話歷史</b>持續累積越來越長</div>
+    <div class="f"><b>✍️ Model 輸出</b>生成即計費</div>
+  </div>
+  <p class="dim">💡 簡報的重點：要省，先省最大宗的「Tool 結果」。</p>
+</div>
+
+<h2><span class="n">3</span>方法一：caveman 語言壓縮</h2>
+<div class="card">
+  <div class="eli5">穴居人講話法：<b>不要客套，只要重點</b>。
+  「不好意思麻煩你幫我看看好嗎謝謝」→「看檔案」。意思一樣，積木少 90%。</div>
+  <ul>
+    <li>口訣：<b>Drop filler, keep substance.</b>（丟掉填充詞，留下實質）</li>
+    <li>簡報的四個等級：<code>lite → full → ultra → wenyan</code></li>
+    <li><b class="good">進（你打的 prompt）跟出（AI 的回覆）都適用</b></li>
+  </ul>
+  <p class="dim">🎉 這個網站的聊天模式選單就有這幾個等級（🦴 Caveman / 📖 Full / 🚀 Ultra / 📜 Wenyan）— 去<a href="/" style="color:var(--accent2)">首頁</a>玩玩看！</p>
+
+  <h3 style="color:var(--accent2)">簡報實測：同一個意思，三種講法</h3>
+  <div class="compare">
+    <div class="before">
+      <b>😐 verbose（原文）</b>
+      <pre>Can you please take a look at the
+file structure when you have a moment?
+I am not entirely sure if the way I
+organized everything makes sense, and I
+would really appreciate any feedback or
+suggestions. Thank you so much!</pre>
+      <span class="tok-badge big">~58 tokens</span>
+    </div>
+    <div class="after">
+      <b>🦴 caveman · full</b>
+      <pre>Review the file structure.
+Thoughts?</pre>
+      <span class="tok-badge small">~6 tokens</span>
+    </div>
+    <div class="after">
+      <b>🦴 caveman · ultra</b>
+      <pre>review structure?</pre>
+      <span class="tok-badge small">~2 tokens</span>
+    </div>
+  </div>
+  <p style="text-align:center" class="good"><b>58 → 6 → 2 tokens</b>，意圖完全相同</p>
+</div>
+
+<h2><span class="n">4</span>方法二：RTK（Rust Token Killer）</h2>
+<div class="card">
+  <div class="eli5">RTK 像住在<b>資源回收桶旁的管家</b>：指令的輸出本來一大坨（好多提示、空白、廢話），
+  管家先把垃圾挑掉，只把<b>模型真正需要的東西</b>遞進屋。你完全不用改習慣。</div>
+  <ul>
+    <li>形式：<b>CLI proxy + Claude Code hook</b> — 你照常打 <code>git status</code>，hook 自動改寫成 <code>rtk git status</code></li>
+    <li>專攻 <b>Tool 結果</b> — token 流向裡最大宗的那塊</li>
+    <li>透明代理：<b>0 額外操作</b>，它默默省</li>
+    <li>官方數據：<b class="good">60–90% savings</b></li>
+  </ul>
+  <div class="compare">
+    <div class="before">
+      <b>😐 git status（原始）</b>
+      <pre>On branch main
+Your branch is ahead of origin/main
+by 2 commits.
+
+Changes not staged for commit:
+  (use "git add <file>..." ...)
+  (use "git checkout -- ..." ...)
+
+  modified:   src/index.tsx
+  modified:   src/app.tsx
+  modified:   package.json
+
+Untracked files:
+  src/new.tsx</pre>
+      <span class="tok-badge big">~60 tokens</span>
+    </div>
+    <div class="after">
+      <b>✂️ rtk git status（示意）</b>
+      <pre>main ↑2
+  M src/index.tsx
+  M src/app.tsx
+  M src/package.json
+  ? src/new.tsx</pre>
+      <span class="tok-badge small">~15 tokens</span>
+    </div>
+  </div>
+  <p style="text-align:center" class="good"><b>~60 → ~15 tokens</b>，只留 agent 真正需要的訊號</p>
+</div>
+
+<h2><span class="n">5</span>實測數據總整理</h2>
+<div class="card">
+  <div class="stat-grid">
+    <div class="stat"><div class="v good">60–90%</div><div class="l">✂️ RTK · dev operations</div></div>
+    <div class="stat"><div class="v good">~70%</div><div class="l">🦴 caveman · 語言壓縮（視內容）</div></div>
+    <div class="stat"><div class="v good">95–99%</div><div class="l">📦 file-based wrapper · 先過濾再進 context</div></div>
+    <div class="stat"><div class="v warn">進 × 出</div><div class="l">🥊 caveman × rtk 疊加</div></div>
+  </div>
+  <p class="dim">※ 數據為各工具的代表性區間，實際節省視任務與內容而定。（此註記為簡報原文）</p>
+</div>
+
+<h2><span class="n">6</span>其他省 Token 的槓桿</h2>
+<div class="card">
+  <ul>
+    <li><b>📦 File-based 過濾</b> — 在程式裡先 filter，只送需要的欄位進 context</li>
+    <li><b>✂️ Context pruning／摘要</b> — 砍掉舊對話，或摘要成精簡版</li>
+    <li><b>⚡ Prompt caching</b> — 重複的 system prompt 走 cache，便宜很多
+      <span class="dim">（本站首頁就有實測：前綴命中後 86 → 1 token！）</span></li>
+    <li><b>🐣 小模型 delegation</b> — 子任務交給更便宜的模型</li>
+    <li><b>📜 精簡 system prompt</b> — 砍 boilerplate，用 BPE 友善的寫法</li>
+  </ul>
+</div>
+
+<h2><span class="n">7</span>結論：組合拳三步</h2>
+<div class="card">
+  <ol>
+    <li><b>先找最大宗</b> — tool 結果通常佔最多 → 先過濾它（rtk）</li>
+    <li><b>壓語言</b> — 進出都用 caveman，拿禮貌換 token 與速度</li>
+    <li><b>疊加才強</b> — 單一技巧有限，組合起來效果倍增（進 × 出同時省）</li>
+  </ol>
+  <div class="cta">
+    🎮 立刻動手玩：<a href="/">回聊天實驗室 → 切 Caveman 模式 + 看每則回應的 ↑↓token 統計</a>
+  </div>
+</div>
+
+<footer>
+  資料來源：BenBen 簡報 <a href="http://dev.benben.me/slides/s/save-tokens">BENBEN · TOKEN OPT — AI Agent 如何省 Token</a>（11 頁，rtk × caveman）·
+  ELI5 比喻為本站補充 · 由 GLM-5.3 整理（2026-08-14）
+</footer>
+</div>
+</body>
+</html>
