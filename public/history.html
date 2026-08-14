@@ -52,6 +52,11 @@
   <p class="dim">版號規則：<code>v20260814-N</code>（日期-流水號）。此頁即專案的 CHANGELOG。</p>
 </header>
 
+<div class="ver"><span class="v">v20260815-1</span><div class="body">
+  <b class="title">語音合成 /voice（台灣正體中文女聲）</b>
+  <span class="detail">macOS 內建 say 引擎（Meijia 美佳 Premium），文字→語音全本機合成；可選 6 種台灣語音、調語速；共用 rate limit；修 Bun.unlink 不存在的 bug。</span>
+</div><span class="status done">✅ 完成（實測 4.25 秒音檔）</span></div>
+
 <div class="ver"><span class="v">v20260814-17</span><div class="body">
   <b class="title">修復 log 偽造（log forging）漏洞</b>
   <span class="detail">有攻擊者在訊息塞換行+偽日誌格式試圖混淆日誌；訊息預覽現會消毒（控制字元壓平、&lt;&gt; 移除）；rate-limit Map 加過期清理。</span>

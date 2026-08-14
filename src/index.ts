@@ -1,3 +1,4 @@
+import { unlinkSync } from "node:fs";
 import { Hono } from "hono";
 import { serveStatic } from "hono/bun";
 import { cors } from "hono/cors";
@@ -336,6 +337,47 @@ app.post("/api/cache-test", async (c) => {
   return c.json({ cold, warm, speedup, prefixLength: sharedPrefix.length });
 });
 
+// ---- 語音合成（TTS）：用 macOS 內建 say 指令，台灣正體中文女聲（Meijia 美佳）----
+const TTS_VOICES = [
+  "Meijia (Premium)", // 最高品質台灣女聲
+  "Meijia (Enhanced)",
+  "Meijia",
+  "Shelley (Chinese (Taiwan))",
+  "Flo (Chinese (Taiwan))",
+  "Sandy (Chinese (Taiwan))",
+];
+app.post("/api/tts", async (c) => {
+  const ip = clientIp(c);
+  if (rateLimited(ip)) {
+    log("warn", "tts/rate-limited", `ip=${ip}`);
+    return c.json({ error: "太多請求，請一分鐘後再試 😅" }, 429);
+  }
+  const { text, voice, rate } = await c.req.json().catch(() => ({}));
+  const clean = sanitizePreview(text ?? "", 300);
+  if (!clean.trim()) return c.json({ error: "沒有文字" }, 400);
+  const v = TTS_VOICES.includes(voice) ? voice : TTS_VOICES[0];
+  const r = Math.min(300, Math.max(80, Number(rate) || 180)); // 語速 80–300 字/分
+
+  const outFile = `/tmp/localai-tts-${Date.now()}.wav`;
+  const proc = Bun.spawnSync([
+    "say", "-v", v, "-r", String(r),
+    "-o", outFile, "--data-format=LEI16@22050",
+    clean,
+  ]);
+  if (proc.exitCode !== 0) {
+    log("error", "tts/failed", `exit ${proc.exitCode} ${proc.stderr?.toString().slice(0, 100)}`);
+    return c.json({ error: "合成失敗" }, 500);
+  }
+  const wav = Bun.file(outFile);
+  const buf = await wav.arrayBuffer();
+  try { unlinkSync(outFile); } catch {}
+  log("info", "tts/done", `${v} · ${clean.length}字 · ${r}wpm · ${buf.byteLength}B`);
+  return new Response(buf, {
+    headers: { "Content-Type": "audio/wav", "Cache-Control": "no-store" },
+  });
+});
+app.get("/api/tts/voices", (c) => c.json({ voices: TTS_VOICES }));
+
 // 說明頁：無副檔名路由
 app.get("/moa", () => new Response(Bun.file("./public/moa.html")));
 app.get("/moe", () => new Response(Bun.file("./public/moe.html")));
@@ -347,6 +389,7 @@ app.get("/meeting-20260814", () =>
   new Response(Bun.file("./public/meeting-20260814.html")),
 );
 app.get("/history", () => new Response(Bun.file("./public/history.html")));
+app.get("/voice", () => new Response(Bun.file("./public/voice.html")));
 
 app.use("*", serveStatic({ root: "./public" }));
 

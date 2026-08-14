@@ -1,0 +1,145 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>🔊 語音合成 /voice</title>
+<style>
+  :root {
+    --bg: #0f1115; --panel: #171a21; --card: #1e222b; --line: #2a2f3a;
+    --text: #e8eaf0; --dim: #9aa3b2; --accent: #7c9cff; --accent2: #4ade80; --warn: #fbbf24;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--text); line-height: 1.7;
+    font-family: "PingFang TC", "Noto Sans TC", "Microsoft JhengHei", system-ui, sans-serif; }
+  .wrap { max-width: 720px; margin: 0 auto; padding: 24px 16px 60px; }
+  header nav { display: flex; gap: 10px; flex-wrap: wrap; margin-bottom: 20px; }
+  nav a { color: var(--accent); text-decoration: none; border: 1px solid var(--line);
+    background: var(--card); padding: 6px 14px; border-radius: 999px; font-size: .88rem; }
+  nav a:hover { border-color: var(--accent); }
+  nav a[aria-current] { background: rgba(124,156,255,.15); border-color: var(--accent); }
+  h1 { font-size: 1.5rem; }
+  .card { background: var(--panel); border: 1px solid var(--line); border-radius: 12px; padding: 16px 20px; margin: 14px 0; }
+  .dim { color: var(--dim); font-size: .88rem; }
+  textarea {
+    width: 100%; min-height: 110px; padding: 12px 14px; border-radius: 10px; border: 1px solid var(--line);
+    background: var(--card); color: var(--text); font-size: 1rem; font-family: inherit; resize: vertical;
+  }
+  textarea:focus { outline: 2px solid var(--accent); }
+  .controls { display: flex; gap: 12px; flex-wrap: wrap; margin: 12px 0; align-items: center; }
+  select, input[type="range"] { accent-color: var(--accent); }
+  select {
+    background: var(--card); color: var(--text); border: 1px solid var(--line);
+    border-radius: 8px; padding: 8px 10px; font-size: .9rem; font-family: inherit;
+  }
+  button {
+    padding: 12px 22px; border: none; border-radius: 10px; cursor: pointer;
+    font-size: 1rem; font-family: inherit; font-weight: 600; background: var(--accent); color: #0b0d12;
+  }
+  button:disabled { opacity: .5; cursor: wait; }
+  button.playing { background: var(--accent2); }
+  audio { width: 100%; margin-top: 12px; }
+  .status { font-size: .85rem; color: var(--dim); min-height: 1.4em; margin-top: 8px; }
+  .samples { display: flex; gap: 8px; flex-wrap: wrap; }
+  .samples button { background: var(--card); color: var(--text); border: 1px solid var(--line); font-size: .85rem; padding: 6px 12px; }
+  footer { color: var(--dim); font-size: .78rem; border-top: 1px solid var(--line); margin-top: 40px; padding-top: 14px; }
+  footer a { color: var(--accent); }
+</style>
+</head>
+<body>
+<div class="wrap">
+<header>
+  <nav>
+    <a href="/">🏠 聊天實驗室</a>
+    <a href="/log">🩺 日誌</a>
+    <a href="/history">📦 版本</a>
+    <a href="/voice" aria-current="page">🔊 語音</a>
+  </nav>
+  <h1>🔊 文字轉語音（台灣正體中文 · 女聲）</h1>
+  <p class="dim">輸入文字 → 用 macOS 內建「美佳」語音朗讀。全在本機合成，不經過任何雲端。</p>
+</header>
+
+<div class="card">
+  <textarea id="tts-text" placeholder="輸入要朗讀的文字…">你好，我是美佳。這是一個在本地端運行的語音合成測試。</textarea>
+  <div class="controls">
+    <label>聲音：
+      <select id="tts-voice"></select>
+    </label>
+    <label>語速：<span id="rate-val">180</span> 字/分
+      <input type="range" id="tts-rate" min="100" max="280" value="180" style="vertical-align:middle;width:120px" />
+    </label>
+  </div>
+  <button id="tts-btn">🔊 朗讀</button>
+  <div class="status" id="tts-status"></div>
+  <audio id="tts-audio" controls></audio>
+</div>
+
+<div class="card">
+  <b>試試範例：</b>
+  <div class="samples" style="margin-top:8px">
+    <button data-s="今天天氣真好，適合出去走走。">☀️ 天氣</button>
+    <button data-s="親愛的 Dar，記得早點睡覺，明天再繼續努力！">🌙 晚安提醒</button>
+    <button data-s="人工智慧正在改變世界，而你可以決定它怎麼改變。">🤖 AI 金句</button>
+  </div>
+</div>
+
+<footer>
+  引擎：macOS 內建 <code>say</code>（Meijia 美佳 Premium）· 由 GLM-5.3 打造（v20260815-1）·
+  <a href="/">回首頁</a>
+</footer>
+</div>
+
+<script>
+const voiceSel = document.getElementById("tts-voice");
+const rateEl = document.getElementById("tts-rate");
+const rateVal = document.getElementById("rate-val");
+const textEl = document.getElementById("tts-text");
+const btn = document.getElementById("tts-btn");
+const statusEl = document.getElementById("tts-status");
+const audio = document.getElementById("tts-audio");
+
+(async () => {
+  try {
+    const d = await (await fetch("/api/tts/voices")).json();
+    for (const v of d.voices) {
+      const o = document.createElement("option");
+      o.value = v; o.textContent = v;
+      voiceSel.appendChild(o);
+    }
+  } catch { voiceSel.appendChild(new Option("Meijia (Premium)", "Meijia (Premium)")); }
+})();
+
+rateEl.addEventListener("input", () => (rateVal.textContent = rateEl.value));
+document.querySelectorAll(".samples button").forEach((b) => {
+  b.onclick = () => { textEl.value = b.dataset.s; };
+});
+
+btn.onclick = async () => {
+  const text = textEl.value.trim();
+  if (!text || btn.disabled) return;
+  btn.disabled = true;
+  statusEl.textContent = "⏳ 合成中…";
+  const t0 = performance.now();
+  try {
+    const res = await fetch("/api/tts", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ text, voice: voiceSel.value, rate: Number(rateEl.value) }),
+    });
+    if (!res.ok) throw new Error((await res.json()).error || res.status);
+    const blob = await res.blob();
+    audio.src = URL.createObjectURL(blob);
+    const ms = Math.round(performance.now() - t0);
+    statusEl.textContent = `✅ 合成完成（${ms}ms · ${(blob.size / 1024).toFixed(0)}KB），自動播放中…`;
+    audio.play();
+    btn.classList.add("playing");
+  } catch (e) {
+    statusEl.textContent = "⚠️ " + e.message;
+  } finally {
+    btn.disabled = false;
+  }
+};
+audio.onended = () => btn.classList.remove("playing");
+</script>
+</body>
+</html>
