@@ -15,3 +15,7 @@ node_modules/
 
 # macOS
 .DS_Store
+
+# local-ai 誤產生的快取
+cache/
+backends/
