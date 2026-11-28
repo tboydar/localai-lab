@@ -19,3 +19,7 @@ node_modules/
 # local-ai 誤產生的快取
 cache/
 backends/
+
+# 本機環境變數（.env.example 可進版控）
+.env
+.env.local

@@ -1,4 +1,4 @@
-// \u4e00\u6b21\u6027\u8173\u672c\uff1a\u628a\u6b77\u53f2\u65e5\u8a8c detail \u4e2d\u7684\u63a7\u5236\u5b57\u5143\u58d3\u5e73
+// 一次性腳本：把歷史日誌 detail 中的控制字元壓平
 import { Database } from "bun:sqlite";
 
 const db = new Database("logs.db");
