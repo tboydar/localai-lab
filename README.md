@@ -62,6 +62,12 @@ cp .env.example .env
 | `LOCALAI_MODEL` | `josiefied-qwen3-8b-abliterated-mlx` | 聊天與 tokenize 使用的模型名稱 |
 | `LOCALAI_IMAGE_MODEL` | `z-image-turbo-diffusers` | 生圖使用的 LocalAI 圖像模型名稱 |
 
+## 如何解讀快取測試的倍數
+
+[`POST /api/cache-test`](src/index.ts)用相同的三則訊息，連續送出兩次非串流請求。每次從發送前開始計時，直到回應 JSON 解析完成，使用 [`performance.now()` 的毫秒差值](https://developer.mozilla.org/en-US/docs/Web/API/Performance/now)。`cold` 和 `warm` 代表呼叫順序，端點沒有在第一輪前清除模型快取。
+
+假設第一輪 1,200 ms、第二輪 800 ms，`speedup` 會顯示 `1.50`，總等待時間縮短約 33%。要判斷自己的環境是否穩定加速，可以固定模型和前綴，記下五組兩輪耗時與回應長度，排除有 `cache-test/failed` 的組別，再比較各組倍數的中位數。模型暖機和輸出長短也會影響耗時。
+
 ## 頁面導覽
 
 | 路徑 | 內容 |
