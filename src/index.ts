@@ -7,6 +7,7 @@ import { Database } from "bun:sqlite";
 const LOCALAI = process.env.LOCALAI_URL ?? "http://127.0.0.1:8080";
 const MODEL = process.env.LOCALAI_MODEL ?? "josiefied-qwen3-8b-abliterated-mlx";
 const PORT = Number(process.env.PORT ?? 3000);
+const HOST = process.env.LOCALAI_LAB_HOST || "127.0.0.1";
 const STARTED_AT = new Date();
 
 // 日誌安全：訊息預覽需消毒，防止 log forging（把換行/控制字元拿掉，
@@ -85,7 +86,9 @@ function recentLogs(): LogEntry[] {
     .all() as LogEntry[];
 }
 
-app.use("/api/*", cors());
+// The bundled pages fetch from this server. External UIs require explicit opt-in.
+const corsOrigin = process.env.CORS_ORIGIN;
+if (corsOrigin) app.use("/api/*", cors({ origin: [corsOrigin] }));
 
 // 基本資訊：模型名稱、版本
 app.get("/api/info", (c) =>
@@ -453,5 +456,5 @@ app.get("/gen-image", () => new Response(Bun.file("./public/gen-image.html")));
 app.use("*", serveStatic({ root: "./public" }));
 
 log("info", "server/started", `port=${PORT} model=${MODEL}`);
-console.log(`🚀 http://localhost:${PORT} (model: ${MODEL}) · /log for diagnostics`);
-export default { port: PORT, fetch: app.fetch };
+console.log(`🚀 http://${HOST}:${PORT} (model: ${MODEL}) · /log for diagnostics`);
+export default { hostname: HOST, port: PORT, fetch: app.fetch };

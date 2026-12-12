@@ -1,4 +1,4 @@
-# localai-lab
+# LocalAI Lab
 
 以 Bun + Hono 打造的 LocalAI 本機實驗室。專案提供串流聊天、token 計算、prompt cache 實測、服務日誌、文字轉語音與本機生圖等頁面，預設代理到本機 LocalAI 服務。
 
@@ -27,11 +27,15 @@
 ### 安裝與啟動
 
 ```bash
+git clone https://github.com/tboydar/localai-lab.git
+cd localai-lab
 bun install
 bun run dev
 ```
 
-開啟 <http://localhost:3000>。
+開啟 <http://127.0.0.1:3000>。先用 [API 資訊](http://127.0.0.1:3000/api/info) 確認模型名稱與 LocalAI 位址，再從 [日誌頁](http://127.0.0.1:3000/log) 確認模型服務可連線。若模型名稱不同，請修改下方的 `LOCALAI_MODEL` 後重啟。
+
+> **從舊版升級**　Web 控制台改為預設只接受本機連線。若要供另一台裝置使用，請明確設定 `LOCALAI_LAB_HOST` 並限制網路存取。另行託管的前端需再指定 `CORS_ORIGIN`。內建頁面不需額外設定。
 
 `bun run dev` 會以 hot reload 啟動；不需要 hot reload 時可使用：
 
@@ -51,7 +55,9 @@ cp .env.example .env
 
 | 變數 | 預設值 | 說明 |
 | --- | --- | --- |
+| `LOCALAI_LAB_HOST` | `127.0.0.1` | Web 控制台的監聽位址 |
 | `PORT` | `3000` | Web 服務監聽埠 |
+| `CORS_ORIGIN` | 未設定 | 可選用一個跨來源前端，例如 `http://127.0.0.1:5173` |
 | `LOCALAI_URL` | `http://127.0.0.1:8080` | LocalAI 服務位址 |
 | `LOCALAI_MODEL` | `josiefied-qwen3-8b-abliterated-mlx` | 聊天與 tokenize 使用的模型名稱 |
 | `LOCALAI_IMAGE_MODEL` | `z-image-turbo-diffusers` | 生圖使用的 LocalAI 圖像模型名稱 |
@@ -114,7 +120,7 @@ cp .env.example .env
 - 聊天室畫面的完整歷史紀錄存放在瀏覽器 `localStorage`；伺服器不保存完整對話。
 - 伺服器事件日誌存放在專案目錄下的 `logs.db`（SQLite，WAL 模式），最多保留最近 1000 筆；`logs.db` 已被 `.gitignore` 排除。
 - 日誌可能包含經消毒的提示詞或訊息片段，用於除錯與統計；請勿在實驗頁輸入敏感資料。
-- 預設 `LOCALAI_URL` 指向本機；若改成遠端 LocalAI 或相容 API，提示詞與圖片請求會送到該端點。
+- 預設 `LOCALAI_URL` 指向本機。若改成遠端服務，提示詞與圖片請求會送到該端點。`/api/info` 會傳回這個位址，請勿在網址內放入憑證。
 
 ## 常見問題
 

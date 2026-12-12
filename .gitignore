@@ -6,6 +6,7 @@ chat-transcript.txt
 *.db
 *.db-wal
 *.db-shm
+*.db-journal
 
 # 日誌
 *.log
@@ -15,6 +16,7 @@ node_modules/
 
 # macOS
 .DS_Store
+._*
 
 # local-ai 誤產生的快取
 cache/
@@ -22,4 +24,5 @@ backends/
 
 # 本機環境變數（.env.example 可進版控）
 .env
-.env.local
+.env.*
+!.env.example
